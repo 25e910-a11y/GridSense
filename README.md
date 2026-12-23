@@ -4,7 +4,7 @@ GridSense watches a 3-phase, 4-wire supply (415/230 V, 50 Hz) and tells maintena
 
 Each panel gets a small node that reads voltage, current, power, energy, frequency and power factor on all three phases, plus the enclosure temperature. The node sends every reading to a backend. The backend checks the readings, logs an event with the panel, phase, value and time, raises a work order, and only closes it once the readings are back to normal.
 
-This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme). Stage 1 and Stage 2 are cleared. Stage 3 is the working prototype.
+This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme). Stage 1 and Stage 2 are cleared. We submitted the working prototype for Stage 3 in December 2026.
 
 ## What is built so far
 
