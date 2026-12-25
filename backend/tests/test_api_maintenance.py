@@ -36,7 +36,7 @@ def test_work_order_workflow(
     assert fault_res.status_code == 200
     fault_id = fault_res.json()["fault_id"]
 
-    # 2. Operator is DENIED work order creation (Read-only role invariant)
+    # 2. Operator can't create a work order
     op_denied = client.post(
         "/maintenance/work-orders",
         json={
@@ -49,7 +49,7 @@ def test_work_order_workflow(
     )
     assert op_denied.status_code == 403
 
-    # Shift In-Charge / Admin IS PERMITTED to coordinate and assign work orders
+    # Shift In-Charge / Admin can create work orders
     wo_res = client.post(
         "/maintenance/work-orders",
         json={
@@ -72,7 +72,7 @@ def test_work_order_workflow(
     assert orders[0]["assigned_to"] == technician_user.username
     assert orders[0]["status"] == "assigned"
 
-    # 4. Add attempt (Assigned technician permitted; transitions status to in_progress)
+    # 4. Add attempt
     attempt_res = client.post(
         f"/maintenance/work-orders/{wo_id}/attempts",
         json={"note": "Inspected motor enclosure and tested insulation resistance.", "created_by": technician_user.username},
@@ -81,7 +81,7 @@ def test_work_order_workflow(
     assert attempt_res.status_code == 200
     assert attempt_res.json()["order_status"] == "in_progress"
 
-    # 5. Get work order details (Assigned technician permitted)
+    # 5. Get work order details
     detail_res = client.get(f"/maintenance/work-orders/{wo_id}", headers=technician_headers)
     assert detail_res.status_code == 200
     detail = detail_res.json()
@@ -89,7 +89,7 @@ def test_work_order_workflow(
     assert len(detail["attempts"]) == 1
     assert detail["attempts"][0]["note"] == "Inspected motor enclosure and tested insulation resistance."
 
-    # 6. Mark restored (Assigned technician permitted)
+    # 6. Mark restored
     status_res = client.put(
         f"/maintenance/work-orders/{wo_id}/status",
         json={"status": "restored", "diagnosis": "Replaced corroded terminal connector.", "actor": technician_user.username},
@@ -126,7 +126,7 @@ def test_work_order_workflow(
     )
     assert reading.status_code == 200
 
-    # 7c. Close work order (Admin or Shift In-Charge permitted)
+    # 7c. Close work order
     close_res = client.put(
         f"/maintenance/work-orders/{wo_id}/status",
         json={"status": "closed", "actor": "Supervisor Dave"},
@@ -135,7 +135,7 @@ def test_work_order_workflow(
     assert close_res.status_code == 200
     assert close_res.json()["status"] == "closed"
 
-    # 8. Check that fault status is now rectified (Authenticated permitted)
+    # 8. Check that fault status is now rectified
     fault_check = client.get(f"/faults/{fault_id}", headers=technician_headers)
     assert fault_check.status_code == 200
     assert fault_check.json()["status"] == "rectified"

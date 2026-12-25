@@ -108,8 +108,8 @@ def get_management_summary(
     current_user: User = Depends(get_current_user),
 ):
     """
-    High-level operational overview & KPI metrics for Management, Engineers, and Administrators.
-    Strictly scoped to the requesting user's assigned location permissions.
+    Campus summary: power, energy, devices and open faults.
+    Only counts the block or floor the user can see.
     """
     dev_query = db.query(Device)
     if current_user.assigned_block_id is not None:
@@ -134,7 +134,7 @@ def get_management_summary(
             if (now_utc - ts).total_seconds() <= settings.DEVICE_OFFLINE_SECONDS:
                 online_devices += 1
 
-    # Unresolved faults across scoped devices
+    # Open faults
     faults_query = db.query(Fault).filter(Fault.status.in_(OPEN_STATUSES))
     if device_ids:
         faults_query = faults_query.filter(Fault.device_id.in_(device_ids))
@@ -145,7 +145,7 @@ def get_management_summary(
     critical_faults = sum(1 for f in all_open_faults if f.severity == "fault")
     warning_faults = sum(1 for f in all_open_faults if f.severity == "warning")
 
-    # Aggregate telemetry metrics across scoped devices
+    # Power and energy totals
     total_active_power = 0.0
     total_energy_kwh = 0.0
     for d_id in device_ids:
@@ -192,15 +192,15 @@ def _calculate_system_status(
     phases: dict,
     open_faults: list[Fault],
 ) -> str:
-    # 1. Device must be active
+    # 1. The device must be active
     if not device.is_active:
         return "Offline"
 
-    # 2. Check complete 3-phase telemetry presence (R, Y, and B)
+    # 2. All three phases must have a reading
     if len(phases) < 3 or not all(p in phases for p in ("R", "Y", "B")):
         return "Offline"
 
-    # 3. Check for stale or future-skewed telemetry on each phase individually
+    # 3. Each phase reading must be recent and not from the future
     now_utc = datetime.now(timezone.utc)
     max_allowed_future = now_utc + timedelta(seconds=settings.CLOCK_SKEW_TOLERANCE_SECONDS)
 
@@ -214,16 +214,16 @@ def _calculate_system_status(
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
 
-        # Reject any sample exceeding future skew tolerance
+        # Too far in the future
         if ts > max_allowed_future:
             return "Offline"
 
-        # Check freshness: each phase must be within DEVICE_OFFLINE_SECONDS
+        # Older than DEVICE_OFFLINE_SECONDS
         age_seconds = (now_utc - ts).total_seconds()
         if age_seconds > settings.DEVICE_OFFLINE_SECONDS:
             return "Offline"
 
-    # Also verify device last_seen_at
+    # The device itself must also have been seen recently
     if device.last_seen_at:
         dev_ts = device.last_seen_at
         if dev_ts.tzinfo is None:
@@ -231,7 +231,7 @@ def _calculate_system_status(
         if (now_utc - dev_ts).total_seconds() > settings.DEVICE_OFFLINE_SECONDS:
             return "Offline"
 
-    # 4. Device is online and streaming fresh data across all phases: evaluate faults
+    # 4. The device is online, so the status depends on its open faults
     if any(fault.category == "sensor_communication" for fault in open_faults):
         if any(fault.severity == "fault" for fault in open_faults):
             return "Fault"

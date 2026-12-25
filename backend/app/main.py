@@ -35,8 +35,8 @@ logger = logging.getLogger("app.main")
 is_production = settings.ENVIRONMENT.lower() in {"production", "prod", "staging"}
 
 app = FastAPI(
-    title="IoT-Based Power Monitoring and Fault Identification System",
-    description="Backend API for IoT-Based Power Monitoring and Fault Identification System",
+    title="GridSense API",
+    description="3-phase power monitoring and fault identification",
     version="1.0.0",
     docs_url=None if is_production else "/docs",
     redoc_url=None if is_production else "/redoc",
@@ -60,10 +60,10 @@ try:
     with SessionLocal() as _init_db:
         ensure_initial_admin(_init_db)
 except ValueError as exc:
-    logger.error("Administrator provisioning configuration error: %s", exc)
+    logger.error("Admin account settings are wrong: %s", exc)
     raise RuntimeError(f"Application startup halted: {exc}") from exc
 except Exception as exc:
-    logger.warning("Could not complete administrator verification at startup: %s", exc)
+    logger.warning("Could not check the admin account at startup: %s", exc)
 
 app.include_router(auth_router)
 app.include_router(telemetry_router)

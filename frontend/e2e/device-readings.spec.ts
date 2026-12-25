@@ -139,13 +139,11 @@ async function setupStandardMocks(page: import('@playwright/test').Page, role: '
   });
 }
 
-test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resilience', () => {
+test.describe('Device readings', () => {
 
-  // --------------------------------------------------------------------------
-  // SECTION A: Device Switching & Race Conditions
-  // --------------------------------------------------------------------------
-  test.describe('A. Device Switching & Race Conditions', () => {
-    test('out-of-order telemetry responses do not overwrite current device readings', async ({ page }) => {
+  // Switching devices
+  test.describe('Switching devices', () => {
+    test('a late reply does not replace the readings of the current device', async ({ page }) => {
       await setupStandardMocks(page);
 
       // Track how many times device 1 and device 2 are requested
@@ -185,7 +183,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await page.goto('/live');
 
       // Device 1 request is now in flight and pending. Switch to Device 2.
-      const deviceSelect = page.locator('select[aria-label="Select Monitoring Device"]');
+      const deviceSelect = page.locator('select[aria-label="Choose a device"]');
       await expect(deviceSelect).toBeVisible();
       await deviceSelect.selectOption('2');
 
@@ -205,7 +203,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await expect(page.getByText('230.1')).not.toBeVisible();
     });
 
-    test('rapid device switching (1 -> 2 -> 1) commits only the freshest generation', async ({ page }) => {
+    test('switching 1, 2, 1 quickly keeps only the newest reply', async ({ page }) => {
       await setupStandardMocks(page);
 
       let reqCount = 0;
@@ -254,7 +252,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
 
       await page.goto('/live');
 
-      const deviceSelect = page.locator('select[aria-label="Select Monitoring Device"]');
+      const deviceSelect = page.locator('select[aria-label="Choose a device"]');
       await expect(deviceSelect).toBeVisible();
 
       // Switch to Device 2, then quickly back to Device 1
@@ -273,7 +271,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await expect(page.getByText('210.0')).not.toBeVisible();
     });
 
-    test('component cleanup on unmount terminates polling without unhandled errors', async ({ page }) => {
+    test('leaving the page stops the refresh without errors', async ({ page }) => {
       await setupStandardMocks(page);
 
       let pendingResolver: (() => void) | null = null;
@@ -308,11 +306,9 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
     });
   });
 
-  // --------------------------------------------------------------------------
-  // SECTION B: Telemetry Integrity
-  // --------------------------------------------------------------------------
-  test.describe('B. Telemetry Integrity', () => {
-    test('partial 3-phase telemetry renders valid phases with units and marks missing phase OFFLINE', async ({ page }) => {
+  // Missing and bad readings
+  test.describe('Missing and bad readings', () => {
+    test('a missing phase shows NO DATA and the other phases still show', async ({ page }) => {
       await setupStandardMocks(page);
 
       // Device with only Phase R and Phase Y; Phase B completely omitted
@@ -352,14 +348,14 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await expect(phaseYCard.getByText('229.8')).toBeVisible();
       await expect(phaseYCard.getByText('GOOD')).toBeVisible();
 
-      // Phase B missing -> OFFLINE badge, '--' values, 'N/A' timestamp
+      // Phase B is missing: NO DATA badge and no time
       const phaseBCard = page.locator('.phase-card.phase-b');
       await expect(phaseBCard).toBeVisible();
-      await expect(phaseBCard.getByText('OFFLINE')).toBeVisible();
+      await expect(phaseBCard.getByText('NO DATA')).toBeVisible();
       await expect(phaseBCard.getByText('N/A')).toBeVisible();
     });
 
-    test('entirely absent telemetry displays explicit Awaiting Telemetry banner', async ({ page }) => {
+    test('a device with no readings shows the offline notice', async ({ page }) => {
       await setupStandardMocks(page);
 
       const emptyTelemetry = {
@@ -382,17 +378,17 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
 
       await page.goto('/live');
 
-      // Awaiting telemetry alert banner
-      const alertBanner = page.getByText(/Device Offline \/ Awaiting Telemetry/i);
+      // Offline notice
+      const alertBanner = page.getByText('Device offline.', { exact: true });
       await expect(alertBanner).toBeVisible();
-      await expect(page.getByText(/No active 3-phase telemetry records have been logged/i)).toBeVisible();
+      await expect(page.getByText(/No readings from this device yet/i)).toBeVisible();
 
-      // All 3 phase cards show OFFLINE
-      const offlineBadges = page.locator('.phase-card').getByText('OFFLINE');
-      await expect(offlineBadges).toHaveCount(3);
+      // All three cards show NO DATA
+      const noDataBadges = page.locator('.phase-card').getByText('NO DATA');
+      await expect(noDataBadges).toHaveCount(3);
     });
 
-    test('degraded or stale data quality displays STALE badge with warning token', async ({ page }) => {
+    test('a bad quality reading shows SENSOR ERROR', async ({ page }) => {
       await setupStandardMocks(page);
 
       const staleTelemetry = {
@@ -417,11 +413,11 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       const phaseRCard = page.locator('.phase-card.phase-r');
       await expect(phaseRCard).toBeVisible();
 
-      const stalePill = phaseRCard.getByText('STALE');
-      await expect(stalePill).toBeVisible();
+      const errorBadge = phaseRCard.getByText('SENSOR ERROR');
+      await expect(errorBadge).toBeVisible();
     });
 
-    test('historical waveforms view handles empty records and server errors without crashing', async ({ page }) => {
+    test('the history page handles no data and server errors', async ({ page }) => {
       await setupStandardMocks(page);
 
       // 1. Empty telemetry history
@@ -431,7 +427,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       });
 
       await page.goto('/history');
-      await expect(page.getByText('No time-series telemetry recorded for this device')).toBeVisible();
+      await expect(page.getByText('No past readings for this device')).toBeVisible();
 
       // 2. Telemetry history server error (500)
       await page.route('**/telemetry/**', async (route) => {
@@ -446,16 +442,14 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       // Reload to re-fetch telemetry history with error mock
       await page.reload();
 
-      await expect(page.getByText('Historical Telemetry Unavailable')).toBeVisible();
+      await expect(page.getByText('Could not load past readings')).toBeVisible();
       await expect(page.getByText(/Telemetry storage table read error/i)).toBeVisible();
     });
   });
 
-  // --------------------------------------------------------------------------
-  // SECTION C: Offline & Polling Resilience
-  // --------------------------------------------------------------------------
-  test.describe('C. Offline & Polling Resilience', () => {
-    test('backend disconnection displays API OFFLINE and recovers when backend reconnects', async ({ page }) => {
+  // Backend offline
+  test.describe('Backend offline', () => {
+    test('shows API OFFLINE and recovers when the backend is back', async ({ page }) => {
       await setupStandardMocks(page);
 
       let isBackendAlive = false;
@@ -496,7 +490,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await expect(page.getByText('API OFFLINE')).toBeVisible();
 
       // Main content shows disconnected notice
-      await expect(page.getByText('Telemetry Stream Unavailable — Backend Disconnected')).toBeVisible();
+      await expect(page.getByText('Backend disconnected: no live readings')).toBeVisible();
 
       // Now backend reconnects
       isBackendAlive = true;
@@ -510,7 +504,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await expect(page.locator('.phase-card.phase-r').getByText('230.1')).toBeVisible();
     });
 
-    test('HTTP 500 error on live dashboard is handled safely without white screen', async ({ page }) => {
+    test('a 500 error does not blank the page', async ({ page }) => {
       await setupStandardMocks(page);
 
       await page.route('**/dashboard/live*', async (route) => {
@@ -527,7 +521,7 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       // The shell header remains fully intact and responsive
       const brand = page.locator('.brand-title');
       await expect(brand).toBeVisible();
-      await expect(brand).toContainText('IoT Power Monitoring');
+      await expect(brand).toContainText('GridSense');
 
       // User can still navigate to other views without application freeze
       await page.getByRole('link', { name: 'Campus' }).click();
@@ -535,11 +529,9 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
     });
   });
 
-  // --------------------------------------------------------------------------
-  // SECTION D: Solid-State Relay Truthfulness
-  // --------------------------------------------------------------------------
-  test.describe('D. Solid-State Relay Truthfulness', () => {
-    test('commanded state is strictly separated from unverified physical contactor feedback', async ({ page }) => {
+  // Relays
+  test.describe('Relays', () => {
+    test('the command and the real state are shown separately', async ({ page }) => {
       await setupStandardMocks(page, 'admin');
 
       const MOCK_UNVERIFIED_RELAY = [
@@ -568,20 +560,17 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
 
       await page.goto('/relays');
 
-      // Commanded state shows HIGH
-      await expect(page.getByText('HIGH (1 - Signal Sent)')).toBeVisible();
+      // The real state is not known
+      await expect(page.getByText('Not confirmed')).toBeVisible();
 
-      // Hardware feedback explicitly states UNVERIFIED
-      await expect(page.getByText('UNVERIFIED (Pending Telemetry)')).toBeVisible();
+      // The badge shows the command
+      await expect(page.getByText('Command: ON')).toBeVisible();
 
-      // Status pill marks state as COMMANDED: ON (Pending Telemetry)
-      await expect(page.getByText('COMMANDED: ON (Pending Telemetry)')).toBeVisible();
-
-      // Verify it does NOT claim verified closed
-      await expect(page.getByText('VERIFIED CLOSED')).not.toBeVisible();
+      // It must not claim the relay is really on
+      await expect(page.getByText('Confirmed on')).not.toBeVisible();
     });
 
-    test('relay actuation command rejection displays error and maintains honest state', async ({ page }) => {
+    test('a refused command shows an error and the state stays the same', async ({ page }) => {
       await setupStandardMocks(page, 'admin');
 
       const MOCK_OFF_RELAY = [
@@ -623,22 +612,22 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
       await page.goto('/relays');
 
       // Click Command ON
-      const commandBtn = page.getByRole('button', { name: /Command ON \(Close Circuit\)/i });
+      const commandBtn = page.getByRole('button', { name: /Turn on/i });
       await expect(commandBtn).toBeVisible();
       await commandBtn.click();
 
       // Error banner appears with backend detail
-      await expect(page.getByText(/Relay Command Failed: SSR Controller Gateway Timeout/i)).toBeVisible();
+      await expect(page.getByText(/Relay command failed: SSR Controller Gateway Timeout/i)).toBeVisible();
 
       // Relay button returns from transmitting state and remains OFF
       await expect(commandBtn).toBeVisible();
 
-      // Hardware feedback remains VERIFIED OPEN (not closed)
-      await expect(page.getByText('VERIFIED OPEN')).toBeVisible();
-      await expect(page.getByText('VERIFIED CLOSED')).not.toBeVisible();
+      // Hardware feedback remains Confirmed off (not closed)
+      await expect(page.getByText('Confirmed off')).toBeVisible();
+      await expect(page.getByText('Confirmed on')).not.toBeVisible();
     });
 
-    test('verified physical contactor feedback correctly confirms circuit closure when telemetry validates', async ({ page }) => {
+    test('shows Confirmed on when the real state is known', async ({ page }) => {
       await setupStandardMocks(page, 'admin');
 
       const MOCK_VERIFIED_RELAY = [
@@ -667,8 +656,8 @@ test.describe('Stage 3C.3: Device Switching, Telemetry Integrity & Offline Resil
 
       await page.goto('/relays');
 
-      // When telemetry confirms closure, Hardware Feedback displays VERIFIED CLOSED
-      await expect(page.getByText('VERIFIED CLOSED')).toBeVisible();
+      // When telemetry confirms closure, Hardware Feedback displays Confirmed on
+      await expect(page.getByText('Confirmed on')).toBeVisible();
     });
   });
 });

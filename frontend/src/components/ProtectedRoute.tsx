@@ -16,7 +16,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', gap: '0.75rem', color: '#38bdf8' }}>
         <Loader2 className="animate-spin" size={24} />
-        <span style={{ fontSize: '0.9rem' }}>Verifying authentication session...</span>
+        <span style={{ fontSize: '0.9rem' }}>Checking your login...</span>
       </div>
     );
   }
@@ -34,7 +34,7 @@ interface RoleRouteProps {
   pageTitle?: string;
 }
 
-export function RoleRoute({ children, allowedRoles, pageTitle = 'Restricted View' }: RoleRouteProps) {
+export function RoleRoute({ children, allowedRoles, pageTitle = "This page" }: RoleRouteProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
@@ -42,7 +42,7 @@ export function RoleRoute({ children, allowedRoles, pageTitle = 'Restricted View
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', gap: '0.75rem', color: '#38bdf8' }}>
         <Loader2 className="animate-spin" size={24} />
-        <span style={{ fontSize: '0.9rem' }}>Checking authorization credentials...</span>
+        <span style={{ fontSize: '0.9rem' }}>Checking your access...</span>
       </div>
     );
   }
@@ -73,12 +73,12 @@ export function RoleRoute({ children, allowedRoles, pageTitle = 'Restricted View
           </div>
 
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff', marginBottom: '0.5rem' }}>
-            Access Denied: Role Unauthorized
+            You don&apos;t have access to this page
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-            Access to <strong>{pageTitle}</strong> requires{' '}
-            <strong style={{ color: '#38bdf8' }}>{allowedRoles.join(' or ')}</strong> privileges.
-            Your current authenticated role is{' '}
+            <strong>{pageTitle}</strong> is only for{' '}
+            <strong style={{ color: '#38bdf8' }}>{allowedRoles.join(' or ')}</strong>.
+            You are signed in as{' '}
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
@@ -101,7 +101,7 @@ export function RoleRoute({ children, allowedRoles, pageTitle = 'Restricted View
               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none' }}
             >
               <ArrowLeft size={16} />
-              Return to Live Monitor
+              Back to live readings
             </Link>
           </div>
         </div>

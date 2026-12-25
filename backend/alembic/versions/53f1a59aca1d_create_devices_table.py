@@ -39,24 +39,24 @@ def _index_exists(bind, table_name: str, index_name: str) -> bool:
 
 
 def _ensure_table(bind, table_name: str, create_fn, required_columns: list, required_indexes: list):
-    """Ensure table exists, or create missing columns and indexes if partially initialized."""
+    """Create the table, or add any columns and indexes it is missing."""
     if not _table_exists(bind, table_name):
         create_fn()
         return
 
-    # If table already exists, verify that all expected baseline columns exist
+    # The table exists, so add any missing columns
     for col in required_columns:
         if not _column_exists(bind, table_name, col.name):
             op.add_column(table_name, col)
 
-    # Verify that all expected baseline indexes exist
+    # Add any missing indexes
     for idx_name, col_names, is_unique in required_indexes:
         if not _index_exists(bind, table_name, idx_name):
             op.create_index(op.f(idx_name), table_name, col_names, unique=is_unique)
 
 
 def upgrade() -> None:
-    """Upgrade schema in topological order with column-level healing."""
+    """Create the tables, parents first."""
     bind = op.get_bind()
 
     # 1. colleges
@@ -151,7 +151,7 @@ def upgrade() -> None:
         ]
     )
 
-    # 4. devices (initial baseline columns)
+    # 4. devices
     def _create_devices():
         op.create_table(
             'devices',
@@ -245,7 +245,7 @@ def upgrade() -> None:
         ]
     )
 
-    # 6. relays (initial baseline schema)
+    # 6. relays
     def _create_relays():
         op.create_table(
             'relays',
@@ -278,7 +278,7 @@ def upgrade() -> None:
         ]
     )
 
-    # 7. faults (initial baseline schema)
+    # 7. faults
     def _create_faults():
         op.create_table(
             'faults',
@@ -327,7 +327,7 @@ def upgrade() -> None:
         ]
     )
 
-    # 8. users (initial baseline schema)
+    # 8. users
     def _create_users():
         op.create_table(
             'users',
@@ -508,7 +508,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Downgrade schema in reverse topological order."""
+    """Drop the tables, children first."""
     bind = op.get_bind()
 
     tables = [

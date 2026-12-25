@@ -88,7 +88,7 @@ Each device can also be put in log-only mode. Events are still logged, but nobod
 
 The node sends each reading as JSON over HTTP POST to `/telemetry/`. Every device has its own key, sent in the `X-Ingest-Key` header. An admin creates the key with `POST /devices/{id}/ingest-key`. It is shown once and only a hash is stored. Sample time from the node is stored apart from the time the backend received it.
 
-Campus layout in the database: campus, block, floor, panel, phase.
+In the database, a campus has blocks, a block has floors, and each device sits on a floor.
 
 ## Run it on your laptop
 
@@ -135,7 +135,7 @@ Demo logins created by the seed (local demo data only):
 | Management | `mgmt1` | `mgmt123` |
 | Technician | `technician1` | `tech123` |
 
-Use "Simulate Fault" in the top bar to send test readings. They are stored and shown as demo data.
+Use "Simulate fault" in the top bar to send test readings. They are stored and shown as demo data.
 
 Tests:
 
@@ -146,6 +146,7 @@ ADMIN_USERNAME=sysadmin ADMIN_PASSWORD=testadminpassword123 pytest -q
 cd ../frontend
 npm run build
 npm run lint
+npm run test:e2e                 # needs: npx playwright install chromium
 ```
 
 ## Folders
@@ -159,7 +160,8 @@ npm run lint
 | `backend/tests` | Backend tests |
 | `frontend/src` | Dashboard |
 | `database/seed.py` | Sample data |
-| `docs` | Design notes, API and database reference |
+| `frontend/e2e` | Browser tests |
+| `docs` | [How it works](docs/how-it-works.md), [API](docs/api.md), [database](docs/database.md) |
 
 ## Safety
 

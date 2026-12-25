@@ -34,7 +34,7 @@ def _index_exists(bind, table_name: str, index_name: str) -> bool:
 
 
 def upgrade() -> None:
-    """Upgrade schema with idempotency checks."""
+    """Add the missing columns, skipping any that already exist."""
     bind = op.get_bind()
 
     # devices

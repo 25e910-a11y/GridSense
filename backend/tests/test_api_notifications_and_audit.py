@@ -45,7 +45,7 @@ def test_notifications_and_audit_lifecycle(
     )
     assert res.status_code == 200
 
-    # 3. Check notifications (Authenticated permitted)
+    # 3. Check notifications
     notif_res = client.get("/notifications/", headers=operator_headers)
     assert notif_res.status_code == 200
     notifs = notif_res.json()
@@ -53,7 +53,7 @@ def test_notifications_and_audit_lifecycle(
     notif_id = notifs[0]["id"]
     assert notifs[0]["is_read"] is False
 
-    # 4. Check unread count (Authenticated permitted)
+    # 4. Check unread count
     count_res = client.get("/notifications/unread-count", headers=operator_headers)
     assert count_res.status_code == 200
     assert count_res.json()["unread_count"] >= 1

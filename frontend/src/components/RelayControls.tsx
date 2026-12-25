@@ -26,7 +26,7 @@ export const RelayControls: FC<RelayControlsProps> = ({
 
   const handleToggle = async (relay: Relay) => {
     if (!isAdmin) {
-      setErrorMessage(`Unauthorized: Relay switching requires Administrator role. Current role is '${userRole}'.`);
+      setErrorMessage(`Only an admin can switch relays. You are signed in as '${userRole}'.`);
       return;
     }
 
@@ -36,8 +36,8 @@ export const RelayControls: FC<RelayControlsProps> = ({
       await onToggleRelay(relay.id, !relay.is_on);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { detail?: string } }; message?: string };
-      const detail = axiosErr?.response?.data?.detail || axiosErr?.message || 'Relay command was rejected by server.';
-      setErrorMessage(`Relay Command Failed: ${detail}`);
+      const detail = axiosErr?.response?.data?.detail || axiosErr?.message || 'The backend refused the command.';
+      setErrorMessage(`Relay command failed: ${detail}`);
     } finally {
       setTogglingId(null);
     }
@@ -45,7 +45,7 @@ export const RelayControls: FC<RelayControlsProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Error Banner when authorization or API call fails */}
+      {/* Error message */}
       {errorMessage && (
         <div
           style={{
@@ -76,7 +76,7 @@ export const RelayControls: FC<RelayControlsProps> = ({
         </div>
       )}
 
-      {/* Mandatory Safety Notice based on RULES.md Rule 6 */}
+      {/* Safety note */}
       <div
         style={{
           padding: '1rem 1.25rem',
@@ -91,26 +91,26 @@ export const RelayControls: FC<RelayControlsProps> = ({
         <ShieldAlert size={24} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />
         <div>
           <strong style={{ color: '#fca5a5', fontSize: '0.88rem', display: 'block', marginBottom: 2 }}>
-            Engineering Safety Notice: Solid-State Relay Layer
+            Safety note
           </strong>
           <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-            SSR-40DA solid-state relays operate as a remote programmatic switching and load shedding control interface.
-            Per project architecture standards (<code>docs/RULES.md</code>), SSRs are <strong>never</strong> a substitute for properly rated physical fuses, MCBs, MCCBs, thermal overloads, or mechanical earthing isolation.
+            The SSR-40DA relays are for switching loads from the dashboard. They do not protect anything.
+            They <strong>never</strong> replace fuses, MCBs, MCCBs, overload relays, earthing or proper isolation.
           </p>
         </div>
       </div>
 
-      {/* Relays Grid */}
+      {/* Relays */}
       <div className="glass-panel" style={{ padding: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <ToggleRight size={22} style={{ color: '#0ea5e9' }} />
             <div>
               <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
-                Phase Solid-State Relay (SSR) Actuation
+                Relays
               </h2>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                Command state management with hardware truthfulness verification
+                Commands are saved here only. They are not wired to any SSR.
               </span>
             </div>
           </div>
@@ -173,11 +173,11 @@ export const RelayControls: FC<RelayControlsProps> = ({
                       border: `1px solid ${isOn ? 'rgba(56, 189, 248, 0.35)' : 'rgba(100, 116, 139, 0.3)'}`,
                     }}
                   >
-                    {isOn ? 'COMMANDED: ON (Pending Telemetry)' : 'COMMANDED: OFF (Open Request)'}
+                    {isOn ? 'Command: ON' : 'Command: OFF'}
                   </span>
                 </div>
 
-                {/* State metrics */}
+                {/* State */}
                 <div
                   style={{
                     display: 'grid',
@@ -190,21 +190,21 @@ export const RelayControls: FC<RelayControlsProps> = ({
                   }}
                 >
                   <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block' }}>Command State</span>
+                    <span style={{ color: 'var(--text-muted)', display: 'block' }}>Command</span>
                     <strong style={{ color: relay.commanded_state ? '#38bdf8' : '#94a3b8' }}>
-                      {relay.commanded_state ? 'HIGH (1 - Signal Sent)' : 'LOW (0 - Signal Cut)'}
+                      {relay.commanded_state ? 'On' : 'Off'}
                     </strong>
                   </div>
                   <div>
-                    <span style={{ color: 'var(--text-muted)', display: 'block' }}>Hardware Feedback</span>
+                    <span style={{ color: 'var(--text-muted)', display: 'block' }}>Real state</span>
                     <strong style={{ color: relay.actual_state ? '#34d399' : '#f59e0b' }}>
-                      {relay.actual_state == null ? 'UNVERIFIED (Pending Telemetry)' : relay.actual_state ? 'VERIFIED CLOSED' : 'VERIFIED OPEN'}
+                      {relay.actual_state == null ? 'Not confirmed' : relay.actual_state ? 'Confirmed on' : 'Confirmed off'}
                     </strong>
                   </div>
                 </div>
 
 
-                {/* Action button */}
+                {/* Button */}
                 <button
                   type="button"
                   className={`btn ${isOn ? 'btn-danger' : 'btn-success'}`}
@@ -218,21 +218,21 @@ export const RelayControls: FC<RelayControlsProps> = ({
                   }}
                   onClick={() => handleToggle(relay)}
                   disabled={!isAdmin || isProcessing}
-                  title={!isAdmin ? `Relay switching requires Administrator role (Current: ${userRole})` : undefined}
+                  title={!isAdmin ? `Only an admin can switch relays (you are ${userRole})` : undefined}
                 >
                   {isProcessing ? (
-                    'Transmitting Signal...'
+                    'Sending...'
                   ) : !isAdmin ? (
-                    `Restricted to Admin (Role: ${userRole})`
+                    'Admin only'
                   ) : isOn ? (
                     <>
                       <ToggleRight size={16} />
-                      Command OFF (Open Circuit)
+                      Turn off
                     </>
                   ) : (
                     <>
                       <ToggleLeft size={16} />
-                      Command ON (Close Circuit)
+                      Turn on
                     </>
                   )}
                 </button>

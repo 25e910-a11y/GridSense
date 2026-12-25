@@ -4,10 +4,10 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Thresholds:
-    """Monitoring bands, not protection ratings.
+    """Alarm limits. These are not protection settings.
 
-    Values are site configuration. Confirm them against the installation
-    before treating detections as operational truth.
+    Check them against the real installation
+    before relying on the alarms.
     """
 
     nominal_phase_voltage: float = 230.0

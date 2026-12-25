@@ -31,13 +31,13 @@ const MOCK_RELAYS = [
   },
 ];
 
-// Helper to ensure we only intercept API calls (fetch/xhr), passing page navigation documents to Vite
+// Only fake API calls, and let page loads go to Vite
 const isApiCall = (req: import('@playwright/test').Request) => {
   const type = req.resourceType();
   return type === 'fetch' || type === 'xhr';
 };
 
-// Setup API route intercepts for deterministic, isolated testing
+// Fake API replies, so the tests don't need the backend
 async function setupApiMocks(page: import('@playwright/test').Page) {
   // SPA fallback for routes that collide with Vite's backend proxy table
   await page.route(/http:\/\/localhost:\d+\/(faults|maintenance|relays|audit)(\/|\?|$)/, async (route) => {
@@ -260,37 +260,37 @@ async function setupApiMocks(page: import('@playwright/test').Page) {
   });
 }
 
-test.describe('Authentication & RBAC Regression Test Suite', () => {
+test.describe('Login and roles', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page);
   });
 
-  test.describe('1. Unauthenticated Route Protection', () => {
-    test('direct navigation to /faults redirects unauthenticated user to /login with state', async ({ page }) => {
+  test.describe('Pages need a login', () => {
+    test('/faults without a login goes to /login', async ({ page }) => {
       await page.goto('/faults');
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.locator('h1')).toContainText('IoT-Based Power Monitoring');
     });
 
-    test('direct navigation to /maintenance redirects unauthenticated user to /login', async ({ page }) => {
+    test('/maintenance without a login goes to /login', async ({ page }) => {
       await page.goto('/maintenance');
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.locator('h1')).toContainText('IoT-Based Power Monitoring');
     });
 
-    test('direct navigation to /relays redirects unauthenticated user to /login', async ({ page }) => {
+    test('/relays without a login goes to /login', async ({ page }) => {
       await page.goto('/relays');
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.locator('h1')).toContainText('IoT-Based Power Monitoring');
     });
 
-    test('direct navigation to /audit redirects unauthenticated user to /login', async ({ page }) => {
+    test('/audit without a login goes to /login', async ({ page }) => {
       await page.goto('/audit');
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.locator('h1')).toContainText('IoT-Based Power Monitoring');
     });
 
-    test('unauthenticated direct navigation to /live and /history redirects to /login', async ({ page }) => {
+    test('/live and /history without a login go to /login', async ({ page }) => {
       await page.goto('/live');
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.locator('h1')).toContainText('IoT-Based Power Monitoring');
@@ -301,8 +301,8 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
     });
   });
 
-  test.describe('2. Login Behavior & Credential Validation', () => {
-    test('submitting invalid credentials displays accessible error alert without navigating away', async ({ page }) => {
+  test.describe('Login', () => {
+    test('a wrong password shows an error and stays on the page', async ({ page }) => {
       await page.goto('/login');
 
       const userInput = page.locator('#username-input');
@@ -322,7 +322,7 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
       await expect(page).toHaveURL(/\/login$/);
     });
 
-    test('successful operator login establishes session and redirects to intended destination', async ({ page }) => {
+    test('after login the operator goes to the page they asked for', async ({ page }) => {
       // Navigate to /faults while unauthenticated (sets from: /faults)
       await page.goto('/faults');
       await expect(page).toHaveURL(/\/login$/);
@@ -341,47 +341,47 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
       // Should automatically redirect to /faults
       await expect(page).toHaveURL(/\/faults$/);
 
-      // Universal header should reflect authenticated state
+      // The header shows the logged-in user
       const userBadge = page.locator('.header-actions');
       await expect(userBadge).toContainText('test_operator');
       await expect(userBadge).toContainText('operator');
     });
   });
 
-  test.describe('3. Role-Based Access Control (RBAC) Enforcement', () => {
-    test('operator role is blocked from /maintenance with Role Unauthorized error', async ({ page }) => {
+  test.describe('What each role can open', () => {
+    test('operator cannot open /maintenance', async ({ page }) => {
       await page.addInitScript(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-operator');
       });
 
       await page.goto('/maintenance');
 
-      // Verify RoleRoute Access Denied screen
+      // No access page
       const deniedHeader = page.locator('h2');
-      await expect(deniedHeader).toContainText('Access Denied: Role Unauthorized');
+      await expect(deniedHeader).toContainText("You don't have access to this page");
 
       const description = page.locator('p');
       await expect(description).toContainText('technician');
       await expect(description).toContainText('operator');
 
       // Test return navigation button
-      const returnBtn = page.getByRole('link', { name: 'Return to Live Monitor' });
+      const returnBtn = page.getByRole('link', { name: 'Back to live readings' });
       await expect(returnBtn).toBeVisible();
       await returnBtn.click();
       await expect(page).toHaveURL(/\/live$/);
     });
 
-    test('operator role is blocked from /audit with Role Unauthorized error', async ({ page }) => {
+    test('operator cannot open /audit', async ({ page }) => {
       await page.addInitScript(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-operator');
       });
 
       await page.goto('/audit');
-      await expect(page.locator('h2')).toContainText('Access Denied: Role Unauthorized');
+      await expect(page.locator('h2')).toContainText("You don't have access to this page");
       await expect(page.locator('p')).toContainText('admin');
     });
 
-    test('technician role can access /maintenance but is blocked from /audit', async ({ page }) => {
+    test('technician can open /maintenance but not /audit', async ({ page }) => {
       await page.addInitScript(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-technician');
       });
@@ -389,14 +389,14 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
       // Allowed on /maintenance
       await page.goto('/maintenance');
       await expect(page).toHaveURL(/\/maintenance$/);
-      await expect(page.getByRole('heading', { name: /Maintenance Dispatch/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Work orders' })).toBeVisible();
 
       // Blocked on /audit
       await page.goto('/audit');
-      await expect(page.locator('h2')).toContainText('Access Denied: Role Unauthorized');
+      await expect(page.locator('h2')).toContainText("You don't have access to this page");
     });
 
-    test('admin role can access all protected views without restriction', async ({ page }) => {
+    test('admin can open every page', async ({ page }) => {
       await page.addInitScript(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-admin');
       });
@@ -404,22 +404,22 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
       // Access /audit
       await page.goto('/audit');
       await expect(page).toHaveURL(/\/audit$/);
-      await expect(page.getByRole('heading', { name: /System Audit Trail/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
 
       // Access /maintenance
       await page.goto('/maintenance');
       await expect(page).toHaveURL(/\/maintenance$/);
-      await expect(page.getByRole('heading', { name: /Maintenance Dispatch/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Work orders' })).toBeVisible();
 
       // Access /relays
       await page.goto('/relays');
       await expect(page).toHaveURL(/\/relays$/);
-      await expect(page.getByRole('heading', { name: /Phase Solid-State Relay/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Relays' })).toBeVisible();
     });
   });
 
-  test.describe('4. Role-Specific UI Permissions & Logout', () => {
-    test('shift_incharge on /relays shows non-admin notice and blocks relay toggle command', async ({ page }) => {
+  test.describe('Relays and logout', () => {
+    test('shift in-charge can see relays but not switch them', async ({ page }) => {
       await page.addInitScript(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-shift_incharge');
       });
@@ -427,13 +427,13 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
       await page.goto('/relays');
       await expect(page).toHaveURL(/\/relays$/);
 
-      // Verify toggle button is disabled and reflects non-admin restriction
-      const restrictedBtn = page.getByRole('button', { name: /Restricted to Admin/i });
+      // The button is disabled
+      const restrictedBtn = page.getByRole('button', { name: /Admin only/i });
       await expect(restrictedBtn).toBeVisible();
       await expect(restrictedBtn).toBeDisabled();
     });
 
-    test('admin on /relays has active command button enabled', async ({ page }) => {
+    test('admin can switch relays', async ({ page }) => {
       await page.addInitScript(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-admin');
       });
@@ -441,13 +441,13 @@ test.describe('Authentication & RBAC Regression Test Suite', () => {
       await page.goto('/relays');
       await expect(page).toHaveURL(/\/relays$/);
 
-      // Verify toggle button is enabled for administrator
-      const commandBtn = page.getByRole('button', { name: /Command ON/i });
+      // The button works for an admin
+      const commandBtn = page.getByRole('button', { name: /Turn on/i });
       await expect(commandBtn).toBeVisible();
       await expect(commandBtn).toBeEnabled();
     });
 
-    test('logging out clears session token and restores unauthenticated header view', async ({ page }) => {
+    test('logging out clears the token and shows Sign In', async ({ page }) => {
       await page.goto('/login');
       await page.evaluate(() => {
         sessionStorage.setItem('power_monitoring_access_token', 'test-jwt-operator');

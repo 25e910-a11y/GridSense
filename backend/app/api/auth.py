@@ -62,16 +62,16 @@ def register(
             detail=f"Invalid role '{payload.role}'. Must be one of: operator, shift_incharge, electrical_engineer, management, technician, admin.",
         )
 
-    # Security Rule: Only an authenticated administrator can provision privileged/staff roles.
-    # Unauthenticated public registration may ONLY create an operator account.
+    # Only an admin can create staff accounts.
+    # Anyone else can only register as an operator.
     if norm_role != Role.OPERATOR:
         if current_user is None:
             if norm_role == Role.ADMIN:
-                detail_msg = "Public registration cannot grant administrative privileges"
+                detail_msg = "You can't register as an admin"
             elif norm_role == Role.TECHNICIAN:
-                detail_msg = "Public registration cannot grant technician privileges; technician accounts must be provisioned by an administrator"
+                detail_msg = "You can't register as a technician. Ask an admin to create the account."
             else:
-                detail_msg = f"Public registration cannot grant '{norm_role.value}' privileges; staff accounts must be provisioned by an administrator"
+                detail_msg = f"You can't register as '{norm_role.value}'. Ask an admin to create the account."
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=detail_msg,
@@ -79,13 +79,13 @@ def register(
         if normalize_role(current_user.role) != Role.ADMIN:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Only an administrator can provision users with role '{norm_role.value}'",
+                detail=f"Only an admin can create a user with role '{norm_role.value}'",
             )
         assigned_role = norm_role.value
     else:
         assigned_role = Role.OPERATOR.value
 
-    # Validate location scoping foreign keys if provided
+    # Check that the block and floor exist
     if payload.assigned_block_id is not None:
         block = db.get(Block, payload.assigned_block_id)
         if not block:

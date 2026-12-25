@@ -15,9 +15,7 @@ router = APIRouter(
 )
 
 
-# --------------------------------------------------
-# COLLEGE
-# --------------------------------------------------
+# College
 
 @router.post("/colleges")
 def create_college(
@@ -71,9 +69,7 @@ def get_colleges(
     return db.query(College).all()
 
 
-# --------------------------------------------------
-# BLOCK
-# --------------------------------------------------
+# Block
 
 @router.post("/blocks")
 def create_block(
@@ -132,16 +128,14 @@ def get_blocks(
     if college_id is not None:
         query = query.filter(Block.college_id == college_id)
 
-    # Enforce location scoping for assigned blocks
+    # Only blocks the user can see
     if current_user.assigned_block_id is not None:
         query = query.filter(Block.id == current_user.assigned_block_id)
 
     return query.all()
 
 
-# --------------------------------------------------
-# FLOOR
-# --------------------------------------------------
+# Floor
 
 @router.post("/floors")
 def create_floor(
@@ -201,7 +195,7 @@ def get_floors(
         if current_user.assigned_block_id is not None and block_id != current_user.assigned_block_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Access denied: Block #{block_id} is outside your authorized operational scope.",
+                detail=f"Access denied: Block #{block_id} is outside the area you can see.",
             )
         query = query.filter(Floor.block_id == block_id)
     elif current_user.assigned_block_id is not None:

@@ -241,7 +241,7 @@ def test_work_order_closes_only_after_readings_are_normal(client, admin_headers,
     assert client.get(f"/faults/{fault_id}", headers=admin_headers).json()["status"] == "rectified"
 
 
-# --- KPI summary -------------------------------------------------------------
+# --- Campus summary -------------------------------------------------------------
 
 def test_summary_adds_energy_across_phases_and_counts_open_work_orders(
     client, admin_headers, ingest_headers, technician_user

@@ -60,7 +60,7 @@ def evaluate_telemetry(
     previous: PhaseSample | None = None,
     other_phases: list[PhaseSample] | None = None,
 ) -> list[Finding]:
-    """Classify one sample. Sensor/comm findings suppress electrical ones."""
+    """Check one reading. If the sensor failed, electrical checks are skipped."""
 
     findings: list[Finding] = []
     quality = _normalize_quality(sample.data_quality)
@@ -77,7 +77,7 @@ def evaluate_telemetry(
                 unit=None,
                 description=(
                     f"Reported data_quality={quality} for phase {sample.phase}. "
-                    "Not classified as an electrical abnormality."
+                    "This is a sensor problem, not an electrical fault."
                 ),
             )
         )
@@ -99,7 +99,7 @@ def evaluate_telemetry(
                 unit=None,
                 description=(
                     f"Unrecognised data_quality={quality} for phase {sample.phase}. "
-                    "Not classified as an electrical abnormality."
+                    "This is a sensor problem, not an electrical fault."
                 ),
             )
         )
@@ -117,7 +117,7 @@ def evaluate_telemetry(
                 unit=None,
                 description=(
                     f"No electrical values present for phase {sample.phase}. "
-                    "Treated as a sensor/communication issue, not phase loss."
+                    "Treated as a sensor problem, not a lost phase."
                 ),
             )
         )
@@ -170,7 +170,7 @@ def _invalid_measurement_findings(sample: PhaseSample) -> list[Finding]:
                     unit=name,
                     description=(
                         f"Implausible {name}={value} on phase {sample.phase}. "
-                        "Treated as a data/sensor issue, not an electrical fault."
+                        "Treated as a sensor problem, not an electrical fault."
                     ),
                 )
             )
@@ -201,7 +201,7 @@ def _electrical_findings(
                         description=(
                             f"Phase {sample.phase} voltage {sample.voltage} V is at or below "
                             f"{thresholds.voltage_absent_max} V while other phases still show "
-                            "usable voltage. Classified as inferred loss of voltage."
+                            "usable voltage. Logged as loss of voltage."
                         ),
                     )
                 )
@@ -218,7 +218,7 @@ def _electrical_findings(
                         description=(
                             f"Phase {sample.phase} voltage {sample.voltage} V is near zero, "
                             "but other phases do not confirm a healthy supply. "
-                            "Not classified as phase loss."
+                            "Not logged as a lost phase."
                         ),
                     )
                 )
@@ -234,7 +234,7 @@ def _electrical_findings(
                     unit="V",
                     description=(
                         f"Phase {sample.phase} voltage {sample.voltage} V is below the "
-                        f"configured monitoring band {thresholds.undervoltage_volts:.1f} V."
+                        f"limit of {thresholds.undervoltage_volts:.1f} V."
                     ),
                 )
             )
@@ -250,7 +250,7 @@ def _electrical_findings(
                     unit="V",
                     description=(
                         f"Phase {sample.phase} voltage {sample.voltage} V is above the "
-                        f"configured monitoring band {thresholds.overvoltage_volts:.1f} V."
+                        f"limit of {thresholds.overvoltage_volts:.1f} V."
                     ),
                 )
             )
@@ -270,8 +270,8 @@ def _electrical_findings(
                 expected_value=thresholds.overcurrent_amps,
                 unit="A",
                 description=(
-                    f"Phase {sample.phase} current {sample.current} A exceeds the "
-                    f"configured monitoring limit {thresholds.overcurrent_amps} A."
+                    f"Phase {sample.phase} current {sample.current} A is above the "
+                    f"limit of {thresholds.overcurrent_amps} A."
                 ),
             )
         )
@@ -293,8 +293,8 @@ def _electrical_findings(
                 expected_value=thresholds.high_temperature_c,
                 unit="°C",
                 description=(
-                    f"Enclosure temperature {sample.temperature} °C is at or above the configured "
-                    f"monitoring limit {thresholds.high_temperature_c} °C."
+                    f"Enclosure temperature {sample.temperature} °C is at or above the "
+                    f"limit of {thresholds.high_temperature_c} °C."
                 ),
             )
         )
@@ -419,7 +419,7 @@ def _sudden_change_findings(
                 unit=unit,
                 description=(
                     f"Phase {sample.phase} {label} changed from {previous_value} to "
-                    f"{current} (configured delta {limit}{(' ' + unit) if unit else ''})."
+                    f"{current} (limit for a sudden change: {limit}{(' ' + unit) if unit else ''})."
                 ),
             )
         )
@@ -453,7 +453,7 @@ def _imbalance_findings(
         return []
 
     max_deviation = max(abs(value - average) / average * 100 for value in values)
-    # Spec: alarm only when imbalance is strictly above the band (>10% by default).
+    # Alarm only above the limit (10% by default), not at exactly 10%.
     if max_deviation <= thresholds.imbalance_percent:
         return []
 
@@ -468,7 +468,7 @@ def _imbalance_findings(
             unit="%",
             description=(
                 f"Phase voltages {voltages} deviate {max_deviation:.1f}% from the mean, "
-                f"above the configured imbalance band {thresholds.imbalance_percent}%."
+                f"above the limit of {thresholds.imbalance_percent}%."
             ),
         )
     ]

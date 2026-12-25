@@ -71,23 +71,23 @@ export const FaultsList: FC<FaultsListProps> = ({
     try {
       if (activeModal.type === 'ack') {
         await onAcknowledge(activeModal.fault.id, inputName.trim() || 'Duty Engineer');
-        setSuccessMessage(`Fault #${activeModal.fault.id} (${activeModal.fault.fault_type}) successfully acknowledged.`);
+        setSuccessMessage(`Fault #${activeModal.fault.id} (${activeModal.fault.fault_type}) acknowledged.`);
       } else if (activeModal.type === 'rectify') {
-        await onRectify(activeModal.fault.id, inputNote.trim() || 'Fault resolved and restored to nominal bounds');
-        setSuccessMessage(`Fault #${activeModal.fault.id} successfully marked as rectified.`);
+        await onRectify(activeModal.fault.id, inputNote.trim() || 'Fault fixed. Readings are back to normal.');
+        setSuccessMessage(`Fault #${activeModal.fault.id} marked as fixed.`);
       } else if (activeModal.type === 'work_order') {
         await onCreateWorkOrder(
           activeModal.fault.id,
           inputName.trim() || 'Alex Kumar',
-          inputNote.trim() || activeModal.fault.description || 'Dispatched for physical check'
+          inputNote.trim() || activeModal.fault.description || 'Sent for a check on site'
         );
-        setSuccessMessage(`Work order successfully dispatched for Fault #${activeModal.fault.id} to ${inputName.trim() || 'Alex Kumar'}.`);
+        setSuccessMessage(`Work order for fault #${activeModal.fault.id} given to ${inputName.trim() || 'Alex Kumar'}.`);
       }
       handleCloseModal();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { detail?: string } }; message?: string };
-      const detail = axiosErr.response?.data?.detail || axiosErr.message || 'Operation failed';
-      setModalError(`Action Failed: ${detail}`);
+      const detail = axiosErr.response?.data?.detail || axiosErr.message || 'Something went wrong';
+      setModalError(`That didn't work: ${detail}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -95,7 +95,7 @@ export const FaultsList: FC<FaultsListProps> = ({
 
   return (
     <div className="glass-panel" style={{ padding: '1.5rem' }}>
-      {/* In-place Action Confirmation Banner */}
+      {/* Success message */}
       {successMessage && (
         <div
           style={{
@@ -132,15 +132,15 @@ export const FaultsList: FC<FaultsListProps> = ({
           <ShieldAlert size={20} style={{ color: '#ef4444' }} />
           <div>
             <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
-              Fault Lifecycle &amp; Alarm Registry
+              Faults
             </h2>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              Strict isolation of genuine electrical anomalies vs sensor communication errors
+              Electrical faults and sensor errors are listed separately
             </span>
           </div>
         </div>
 
-        {/* Filter Pills */}
+        {/* Filters */}
         <div className="pill-group">
           {(['all', 'detected', 'acknowledged', 'rectified'] as const).map((st) => (
             <button
@@ -164,10 +164,10 @@ export const FaultsList: FC<FaultsListProps> = ({
               <th>Severity</th>
               <th>Category</th>
               <th>Phase</th>
-              <th>Fault Type & Description</th>
-              <th>Measured / Expected</th>
+              <th>Fault</th>
+              <th>Measured / limit</th>
               <th>Status</th>
-              <th>Detected At</th>
+              <th>Detected</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
@@ -273,7 +273,7 @@ export const FaultsList: FC<FaultsListProps> = ({
                       <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
                         {isReadOnlyRole ? (
                           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                            Read-Only Scope
+                            View only
                           </span>
                         ) : (
                           <>
@@ -297,7 +297,7 @@ export const FaultsList: FC<FaultsListProps> = ({
                                   fontSize: '0.72rem',
                                 }}
                                 onClick={() => handleOpenModal('rectify', f)}
-                                title="Rectify acknowledged fault"
+                                title="Mark this fault as fixed"
                               >
                                 <CheckCircle size={12} />
                                 Rectify
@@ -309,10 +309,10 @@ export const FaultsList: FC<FaultsListProps> = ({
                                 className="btn btn-primary"
                                 style={{ padding: '0.3rem 0.6rem', fontSize: '0.72rem' }}
                                 onClick={() => handleOpenModal('work_order', f)}
-                                title="Dispatch maintenance technician"
+                                title="Create a work order"
                               >
                                 <Wrench size={12} />
-                                Dispatch
+                                Work order
                               </button>
                             )}
                           </>
@@ -327,15 +327,15 @@ export const FaultsList: FC<FaultsListProps> = ({
         </table>
       </div>
 
-      {/* Modal Dialog */}
+      {/* Pop-up */}
       {activeModal && (
         <div className="modal-overlay" onClick={handleCloseModal}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
-                {activeModal.type === 'ack' && 'Acknowledge Fault Alarm'}
-                {activeModal.type === 'rectify' && 'Confirm Fault Rectification'}
-                {activeModal.type === 'work_order' && 'Dispatch Maintenance Work Order'}
+                {activeModal.type === 'ack' && 'Acknowledge fault'}
+                {activeModal.type === 'rectify' && 'Mark fault as fixed'}
+                {activeModal.type === 'work_order' && 'Create work order'}
               </h3>
               <button type="button" className="modal-close-btn" onClick={handleCloseModal}>
                 <X size={18} />
@@ -376,7 +376,7 @@ export const FaultsList: FC<FaultsListProps> = ({
               {(activeModal.type === 'ack' || activeModal.type === 'work_order') && (
                 <div className="form-group">
                   <label className="form-label">
-                    {activeModal.type === 'ack' ? 'Acknowledged By (Technician / Operator Name)' : 'Assign Technician'}
+                    {activeModal.type === 'ack' ? 'Your name' : 'Give this to'}
                   </label>
                   <input
                     type="text"
@@ -392,7 +392,7 @@ export const FaultsList: FC<FaultsListProps> = ({
               {(activeModal.type === 'rectify' || activeModal.type === 'work_order') && (
                 <div className="form-group">
                   <label className="form-label">
-                    {activeModal.type === 'rectify' ? 'Rectification / Resolution Note' : 'Diagnosis & Action Plan'}
+                    {activeModal.type === 'rectify' ? 'What was fixed' : 'What to check'}
                   </label>
                   <textarea
                     rows={3}
@@ -400,8 +400,8 @@ export const FaultsList: FC<FaultsListProps> = ({
                     className="form-textarea"
                     placeholder={
                       activeModal.type === 'rectify'
-                        ? 'Describe how the condition was inspected and brought back to safe operating limits...'
-                        : 'Provide preliminary details for the technician...'
+                        ? 'Say what you found and what you did...'
+                        : 'Tell the technician what to look for...'
                     }
                     value={inputNote}
                     onChange={(e) => setInputNote(e.target.value)}

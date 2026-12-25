@@ -72,7 +72,7 @@ def create_work_order(
     )
     db.add(work_order)
 
-    # If the fault is in detected state, acknowledge it as it is now assigned
+    # Creating a work order also acknowledges the fault
     if fault.status == "detected":
         fault.status = "acknowledged"
         fault.acknowledged_at = now
@@ -107,7 +107,7 @@ def list_work_orders(
 ):
     query = db.query(WorkOrder)
 
-    # Strict isolation: Technicians may only list work orders assigned to them
+    # Technicians only see their own work orders
     norm_role = normalize_role(current_user.role)
     if norm_role == Role.TECHNICIAN:
         query = query.filter(WorkOrder.assigned_to == current_user.username)
@@ -159,7 +159,7 @@ def get_work_order(
     if norm_role == Role.TECHNICIAN and order.assigned_to != current_user.username:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: Technicians may only view work orders assigned to their account.",
+            detail="Technicians can only see their own work orders.",
         )
 
     return {
@@ -212,7 +212,7 @@ def add_work_attempt(
     if norm_role == Role.TECHNICIAN and order.assigned_to != current_user.username:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: Technicians may only log repair attempts on work orders assigned to their account.",
+            detail="Technicians can only add notes to their own work orders.",
         )
 
     now = datetime.now(timezone.utc)
@@ -267,7 +267,7 @@ def update_work_order_status(
     if norm_role == Role.TECHNICIAN and order.assigned_to != current_user.username:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden: Technicians may only update status on work orders assigned to their account.",
+            detail="Technicians can only update their own work orders.",
         )
 
     target_status = payload.status.lower()
@@ -308,7 +308,7 @@ def update_work_order_status(
             order.restored_at = now
         order.closed_at = now
 
-        # Update associated fault if not already rectified
+        # Mark the fault as fixed too
         if order.fault and order.fault.status != "rectified":
             order.fault.status = "rectified"
             order.fault.rectified_at = now

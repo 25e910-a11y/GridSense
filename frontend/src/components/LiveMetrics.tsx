@@ -28,13 +28,13 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
               Backend disconnected: no live readings
             </h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: 1.5 }}>
-              The FastAPI backend server is currently unreachable. Connect the backend to observe live 3-phase telemetry streams.
+              Start the backend to see live readings.
             </p>
           </div>
         ) : (
           <div style={{ maxWidth: 480, margin: '0 auto', color: 'var(--text-muted)' }}>
             <Activity size={32} className="animate-spin" style={{ margin: '0 auto 1rem', display: 'block', color: 'var(--accent-blue)' }} />
-            <span>Synchronizing 3-phase telemetry stream from device...</span>
+            <span>Loading readings...</span>
           </div>
         )}
       </div>
@@ -57,14 +57,14 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
   const sumOf = (values: (number | null | undefined)[]) =>
     values.reduce<number>((total, v) => total + (typeof v === 'number' ? v : 0), 0);
 
-  // Aggregate computations (usable phases only)
+  // Totals (only phases with good readings)
   const totalPowerKW = usable.length ? (sumOf(usable.map((p) => p.power)) / 1000).toFixed(2) : '--';
   const usableVoltages = usable.map((p) => p.voltage).filter((v): v is number => typeof v === 'number');
   const avgVoltage = usableVoltages.length
     ? (sumOf(usableVoltages) / usableVoltages.length).toFixed(1)
     : '--';
   const totalCurrent = usable.length ? sumOf(usable.map((p) => p.current)).toFixed(2) : '--';
-  // One DS18B20 per enclosure; its value rides along with every phase reading.
+  // One DS18B20 per enclosure. Its value comes with every phase reading.
   const temps = [pr, py, pb]
     .map((p) => p?.temperature)
     .filter((t): t is number => typeof t === 'number');
@@ -203,7 +203,7 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
           <div className="metric-item">
             <span className="metric-label">
               <Layers size={13} style={{ color: '#a855f7' }} />
-              Cumulative Energy
+              Energy
             </span>
             <div className="metric-value-row">
               <span className="metric-value">{shown?.energy?.toFixed(2) ?? '--'}</span>
@@ -230,7 +230,7 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
           </div>
         </div>
 
-        {/* Phase Footer details */}
+        {/* Bottom row */}
         <div
           style={{
             marginTop: '1rem',
@@ -256,7 +256,7 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
 
   return (
     <div>
-      {/* Notice if device has no phase readings yet */}
+      {/* No readings yet */}
       {!pr && !py && !pb && (
         <div
           style={{
@@ -274,12 +274,12 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
         >
           <AlertTriangle size={18} style={{ flexShrink: 0 }} />
           <span>
-            <strong>Device Offline / Awaiting Telemetry:</strong> No active 3-phase telemetry records have been logged for this device. Awaiting transmission from hardware sensors.
+            <strong>Device offline.</strong> No readings from this device yet.
           </span>
         </div>
       )}
 
-      {/* Simulated Telemetry Banner */}
+      {/* Demo data notice */}
       {(pr?.source === 'SIMULATION' || py?.source === 'SIMULATION' || pb?.source === 'SIMULATION') && (
         <div
           style={{
@@ -297,12 +297,12 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
         >
           <Activity size={18} style={{ flexShrink: 0 }} />
           <span>
-            <strong>DEMO DATA (SIMULATED):</strong> Active telemetry scenario injected for rule engine demonstration. Values are synthetic and do not reflect physical grid sensors.
+            <strong>Demo data.</strong> These readings are simulated. They did not come from a real sensor.
           </span>
         </div>
       )}
 
-      {/* Stored / Offline Telemetry Notice */}
+      {/* Old readings notice */}
       {data.system_status === 'Offline' && (pr || py || pb) && (
         <div
           style={{
@@ -320,19 +320,19 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
         >
           <AlertTriangle size={18} style={{ flexShrink: 0, color: '#f59e0b' }} />
           <span>
-            <strong>DEMO DATA / STORED BENCHMARK:</strong> Hardware device is currently offline (no live transmission received in &gt;120s). Displaying stored benchmark telemetry with recorded timestamps. Not live hardware streaming.
+            <strong>Device offline.</strong> No reading in the last 120 seconds. These are the last stored readings, not live ones.
           </span>
         </div>
       )}
 
-      {/* Big KPI Summary Strip */}
+      {/* Totals */}
       <div className="summary-strip">
         <div className="summary-card">
           <div className="summary-icon-box" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
             <Zap size={24} />
           </div>
           <div className="summary-details">
-            <span className="summary-label">Total 3-Phase Power</span>
+            <span className="summary-label">Total power</span>
             <span className="summary-val">{totalPowerKW} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>kW</span></span>
           </div>
         </div>
@@ -342,7 +342,7 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
             <Gauge size={24} />
           </div>
           <div className="summary-details">
-            <span className="summary-label">Mean Phase Voltage</span>
+            <span className="summary-label">Average voltage</span>
             <span className="summary-val">{avgVoltage} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>V</span></span>
           </div>
         </div>
@@ -352,7 +352,7 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
             <Activity size={24} />
           </div>
           <div className="summary-details">
-            <span className="summary-label">Sum Total Current</span>
+            <span className="summary-label">Total current</span>
             <span className="summary-val">{totalCurrent} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>A</span></span>
           </div>
         </div>
@@ -368,14 +368,14 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
         </div>
       </div>
 
-      {/* 3-Phase Main Cards Grid */}
+      {/* One card per phase */}
       <div className="phase-grid">
         {renderPhaseCard('R', pr, 'phase-r')}
         {renderPhaseCard('Y', py, 'phase-y')}
         {renderPhaseCard('B', pb, 'phase-b')}
       </div>
 
-      {/* 3-Phase Diagnostics & Imbalance Bar */}
+      {/* Imbalance */}
       <div
         className="glass-panel"
         style={{
@@ -439,7 +439,7 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
           </span>
         </div>
 
-        {/* Status indicator note */}
+        {/* Overall status */}
         <div
           style={{
             display: 'flex',
@@ -458,14 +458,14 @@ export const LiveMetrics: FC<LiveMetricsProps> = ({ data, isLiveBackend = true }
           )}
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '0.82rem', fontWeight: 600, color: open_faults.length > 0 ? '#fca5a5' : '#6ee7b7' }}>
-              {open_faults.length > 0 ? `${open_faults.length} Active System Fault(s)` : 'Grid Symmetrical & Stable'}
+              {open_faults.length > 0 ? `${open_faults.length} open fault(s)` : 'No open faults'}
             </span>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
               {open_faults.length > 0
-                ? 'Review open faults and dispatch work order'
+                ? 'Open the Faults page to see them'
                 : data.system_status === 'Offline'
-                ? 'Hardware node offline: displaying recorded demo dataset'
-                : '3-Phase telemetry received and validated within thresholds'}
+                ? 'Device offline. Showing the last stored readings.'
+                : 'All three phases are within limits'}
             </span>
           </div>
         </div>

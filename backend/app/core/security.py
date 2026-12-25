@@ -19,9 +19,7 @@ from app.models.user import User
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-# ----------------------------------------------------------------------
-# Roles & Permissions Specification
-# ----------------------------------------------------------------------
+# Roles and permissions
 
 class Role(str, Enum):
     OPERATOR = "operator"
@@ -175,9 +173,7 @@ def has_permission(user_role: str | None, permission: Permission) -> bool:
     return permission in ROLE_PERMISSIONS.get(norm_role, set())
 
 
-# ----------------------------------------------------------------------
-# Password Hashing & JWT Utilities
-# ----------------------------------------------------------------------
+# Passwords and login tokens
 
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
@@ -224,9 +220,7 @@ def create_access_token(
     )
 
 
-# ----------------------------------------------------------------------
-# User Identity Dependencies
-# ----------------------------------------------------------------------
+# Who is logged in
 
 def get_current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
@@ -307,9 +301,7 @@ def get_optional_current_user(
     return None
 
 
-# ----------------------------------------------------------------------
-# Permission & Role Guards (Fail-Closed)
-# ----------------------------------------------------------------------
+# Permission checks (unknown roles are refused)
 
 def require_permission(permission: Permission):
     def permission_checker(user: User = Depends(get_current_user)) -> User:
@@ -341,7 +333,7 @@ def require_roles(*allowed_roles: str):
         if norm_user_role is None or norm_user_role.value not in normalized_allowed:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Operation not permitted for role '{user.role}'. Required: {', '.join(allowed_roles)}",
+                detail=f"Your role '{user.role}' can't do this. It needs: {', '.join(allowed_roles)}",
             )
         return user
 
@@ -354,25 +346,23 @@ require_shift_incharge_or_admin = require_roles("shift_incharge", "electrical_en
 require_any_authenticated = get_current_user
 
 
-# ----------------------------------------------------------------------
-# Location Scope Verification
-# ----------------------------------------------------------------------
+# Which block or floor a user can see
 
 def check_device_location_scope(user: User, device: Device, db: Session) -> bool:
     norm_role = normalize_role(user.role)
     if norm_role in (Role.ADMIN, Role.MANAGEMENT):
         return True
 
-    # If user has no specific location constraint assigned, allow
+    # No block or floor set: the user can see everything
     if user.assigned_block_id is None and user.assigned_floor_id is None:
         return True
 
-    # Check floor scope constraint
+    # Floor
     if user.assigned_floor_id is not None:
         if device.floor_id != user.assigned_floor_id:
             return False
 
-    # Check block scope constraint
+    # Block
     if user.assigned_block_id is not None:
         if device.floor_id is None:
             return False
@@ -397,14 +387,12 @@ def validate_device_access(
     if not check_device_location_scope(user, device, db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Access denied: Device #{device_id} is outside authorized operational location scope.",
+            detail=f"Access denied: Device #{device_id} is outside the area you can see.",
         )
     return device
 
 
-# ----------------------------------------------------------------------
-# Telemetry Ingestion Authentication
-# ----------------------------------------------------------------------
+# Who can send readings
 
 DEVICE_KEY_PENDING = "device-key-pending"
 
@@ -414,7 +402,7 @@ def require_ingest(
     user: User | None = Depends(get_optional_current_user),
 ) -> str:
     """
-    Authentication for device telemetry ingestion. Allows either:
+    Checks who is sending a reading. Accepts either:
     1. An X-Ingest-Key header. Each device can have its own key (stored hashed on
        the device row). That key is checked in the telemetry route once the
        device is known, so this returns DEVICE_KEY_PENDING for it. The shared
@@ -425,19 +413,19 @@ def require_ingest(
     if not settings.AUTH_ENABLED:
         return "anonymous"
 
-    # Path 1: Device authentication via X-Ingest-Key
+    # A device, using X-Ingest-Key
     if x_ingest_key:
         if settings.INGEST_API_KEY and secrets.compare_digest(x_ingest_key, settings.INGEST_API_KEY):
             return "device"
         return DEVICE_KEY_PENDING
 
-    # Path 2: User authentication via Bearer token
+    # A logged-in user
     if user is not None:
         return user.username
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Valid device ingestion key (X-Ingest-Key) or authenticated bearer token required",
+        detail="Send a valid X-Ingest-Key or log in first",
     )
 
 
@@ -447,9 +435,7 @@ def actor_name(user: User | None, fallback: str = "system") -> str:
     return user.username
 
 
-# ----------------------------------------------------------------------
-# Initial Admin Provisioning
-# ----------------------------------------------------------------------
+# First admin account
 
 INSECURE_ADMIN_PASSWORDS = {
     "admin",
@@ -474,32 +460,32 @@ def ensure_initial_admin(db: Session) -> User | None:
 
     if not username:
         raise ValueError(
-            "Initial administrator provisioning failed: ADMIN_USERNAME is missing or empty in environment."
+            "Could not create the first admin: ADMIN_USERNAME is not set."
         )
     if not password:
         raise ValueError(
-            "Initial administrator provisioning failed: ADMIN_PASSWORD is missing or empty in environment."
+            "Could not create the first admin: ADMIN_PASSWORD is not set."
         )
 
     if len(password) < 8:
         raise ValueError(
-            "Initial administrator provisioning failed: ADMIN_PASSWORD must be at least 8 characters."
+            "Could not create the first admin: ADMIN_PASSWORD must be at least 8 characters."
         )
 
     if password.lower() in INSECURE_ADMIN_PASSWORDS:
         raise ValueError(
-            "Initial administrator provisioning failed: ADMIN_PASSWORD uses a known insecure or default credential."
+            "Could not create the first admin: ADMIN_PASSWORD is too common."
         )
 
     if username.lower() == password.lower():
         raise ValueError(
-            "Initial administrator provisioning failed: ADMIN_PASSWORD cannot be identical to ADMIN_USERNAME."
+            "Could not create the first admin: ADMIN_PASSWORD can't be the same as ADMIN_USERNAME."
         )
 
     existing_user = db.query(User).filter(User.username == username).first()
     if existing_user is not None:
         raise ValueError(
-            f"Cannot provision initial admin: username '{username}' already exists with role '{existing_user.role}'."
+            f"Could not create the first admin: username '{username}' already exists with role '{existing_user.role}'."
         )
 
     admin = User(

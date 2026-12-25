@@ -16,7 +16,7 @@ def test_public_registration_cannot_create_admin(client, admin_headers):
         json={"username": "fake_admin", "password": "password123", "role": "admin"},
     )
     assert pub_res.status_code == 403
-    assert "Public registration cannot grant administrative privileges" in pub_res.json()["detail"]
+    assert "You can't register as an admin" in pub_res.json()["detail"]
 
     # 2. Public registration requesting 'operator' succeeds
     op_res = client.post(
@@ -26,7 +26,7 @@ def test_public_registration_cannot_create_admin(client, admin_headers):
     assert op_res.status_code == 200
     assert op_res.json()["role"] == "operator"
 
-    # 3. Authenticated admin CAN provision another admin
+    # 3. Authenticated admin can create another admin
     admin_create_res = client.post(
         "/auth/register",
         json={"username": "second_admin", "password": "password123", "role": "admin"},
@@ -114,11 +114,11 @@ def test_server_side_rbac_matrix(
     # 1. Relay ON/OFF commands: Admin only
     # Unauthenticated -> 401
     assert client.post(f"/relays/{relay.id}/on").status_code == 401
-    # Operator -> 403 Forbidden
+    # Operator -> 403
     op_relay_res = client.post(f"/relays/{relay.id}/on", headers=operator_headers)
     assert op_relay_res.status_code == 403
-    assert "Operation not permitted" in op_relay_res.json()["detail"]
-    # Technician -> 403 Forbidden
+    assert "can't do this" in op_relay_res.json()["detail"]
+    # Technician -> 403
     tech_relay_res = client.post(f"/relays/{relay.id}/on", headers=technician_headers)
     assert tech_relay_res.status_code == 403
     # Admin -> 200 OK
@@ -134,7 +134,7 @@ def test_server_side_rbac_matrix(
     # 3. Fault Rectification: Technician and Admin permitted, Operator forbidden
     op_rect_res = client.put(f"/faults/{fault.id}/rectify", params={"resolution": "Reset"}, headers=operator_headers)
     assert op_rect_res.status_code == 403
-    assert any(msg in op_rect_res.json()["detail"] for msg in ("Operation not permitted", "Permission denied"))
+    assert any(msg in op_rect_res.json()["detail"] for msg in ("can't do this", "Permission denied"))
 
     tech_rect_res = client.put(f"/faults/{fault.id}/rectify", params={"resolution": "Reset breaker"}, headers=technician_headers)
     assert tech_rect_res.status_code == 200
@@ -173,12 +173,12 @@ def test_telemetry_ingestion_authentication(
     assert res_valid_key.status_code == 200
     assert res_valid_key.json()["status"] == "success"
 
-    # 2. Invalid X-Ingest-Key -> 401 Unauthorized
+    # 2. Invalid X-Ingest-Key -> 401
     res_invalid_key = client.post("/telemetry/", json=sample_payload, headers={"X-Ingest-Key": "wrong-key-value"})
     assert res_invalid_key.status_code == 401
     assert "Invalid device ingestion key" in res_invalid_key.json()["detail"]
 
-    # 3. Missing credentials entirely -> 401 Unauthorized
+    # 3. Missing credentials entirely -> 401
     res_missing = client.post("/telemetry/", json=sample_payload)
     assert res_missing.status_code == 401
 
@@ -214,7 +214,7 @@ def test_relay_command_persistence_and_audit(client, admin_headers, db):
     assert on_data["commanded_state"] is True
     assert on_data["is_on"] is True
     assert on_data["hardware_verified"] is False
-    assert "awaiting physical contactor feedback" in on_data["message"]
+    assert "not confirmed" in on_data["message"]
 
     # Verify DB persistence
     db.refresh(relay)

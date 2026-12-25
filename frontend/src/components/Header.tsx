@@ -96,7 +96,7 @@ export const Header: FC<HeaderProps> = ({
     const role = user.role;
     if (role === 'management') {
       return [
-        { to: '/management', label: 'Management KPIs', icon: BarChart3 },
+        { to: '/management', label: 'Summary', icon: BarChart3 },
         { to: '/live', label: 'Live Monitor', icon: Activity },
         { to: '/history', label: 'History', icon: TrendingUp },
         { to: '/campus', label: 'Campus', icon: Building },
@@ -128,7 +128,7 @@ export const Header: FC<HeaderProps> = ({
         { to: '/faults', label: 'Faults', icon: AlertTriangle },
         { to: '/maintenance', label: 'Work Orders', icon: Wrench },
         { to: '/relays', label: 'Relays', icon: ToggleLeft },
-        { to: '/management', label: 'KPIs', icon: BarChart3 },
+        { to: '/management', label: 'Summary', icon: BarChart3 },
         { to: '/campus', label: 'Campus', icon: Building },
         { to: '/users', label: 'Users', icon: Users },
         { to: '/audit', label: 'Audit', icon: ScrollText },
@@ -162,19 +162,19 @@ export const Header: FC<HeaderProps> = ({
               3-PHASE 4-WIRE
             </span>
           </span>
-          <span className="brand-subtitle">POWER MONITORING &amp; FAULT IDENTIFICATION SYSTEM</span>
+          <span className="brand-subtitle">POWER MONITORING AND FAULT IDENTIFICATION</span>
         </div>
       </Link>
 
-      {/* Desktop Center Controls: Device Switcher & Route NavLinks */}
+      {/* Desktop: device list and page links */}
       <div className="header-center desktop-nav">
-        {/* Device Switcher */}
-        <div className="device-select-box" title="Select Monitoring Device">
+        {/* Device list */}
+        <div className="device-select-box" title="Choose a device">
           <Radio size={16} style={{ color: isLiveBackend ? '#10b981' : '#f59e0b' }} />
           <select
             value={selectedDeviceId}
             onChange={(e) => onSelectDevice(Number(e.target.value))}
-            aria-label="Select Monitoring Device"
+            aria-label="Choose a device"
           >
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
@@ -184,7 +184,7 @@ export const Header: FC<HeaderProps> = ({
           </select>
         </div>
 
-        {/* Desktop Navigation Tabs */}
+        {/* Page links */}
         <nav className="nav-tabs" aria-label="Main Navigation">
           {navLinks.map((item) => {
             const Icon = item.icon;
@@ -202,30 +202,30 @@ export const Header: FC<HeaderProps> = ({
         </nav>
       </div>
 
-      {/* Header Actions: Simulation, Badges, Notifications, Mobile Hamburger */}
+      {/* Right side: simulate, status, alerts, menu */}
       <div className="header-actions">
-        {/* Simulation / Injection Trigger (Desktop) */}
+        {/* Simulate fault (desktop) */}
         <button
           type="button"
           className="btn btn-secondary desktop-action-btn"
           onClick={onOpenSimulate}
-          title="Inject Test Conditions to evaluate Rule Engine"
+          title="Send test readings to check the alarm rules"
           style={{ fontSize: '0.78rem', padding: '0.4rem 0.75rem' }}
         >
           <Play size={13} style={{ color: '#06b6d4' }} />
-          <span>Simulate Fault</span>
+          <span>Simulate fault</span>
         </button>
 
-        {/* System Status Badge */}
+        {/* System status */}
         <div className={`status-badge ${getStatusClass(systemStatus)}`}>
           <span className="status-dot"></span>
           <span className="status-badge-text">{systemStatus}</span>
         </div>
 
-        {/* Backend Connectivity Indicator (Desktop) */}
+        {/* Backend status (desktop) */}
         <div
           className="desktop-action-btn"
-          title={isLiveBackend ? 'Connected to FastAPI Backend (PostgreSQL)' : 'FastAPI Backend Disconnected or Unreachable'}
+          title={isLiveBackend ? 'Backend connected' : "Can't reach the backend"}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -277,7 +277,7 @@ export const Header: FC<HeaderProps> = ({
             )}
           </button>
 
-          {/* Notifications Flyout Drawer */}
+          {/* Alerts list */}
           {showNotifications && (
             <div
               style={{
@@ -295,7 +295,7 @@ export const Header: FC<HeaderProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>System Alerts</span>
+                <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>Alerts</span>
                 {unreadCount > 0 && (
                   <button
                     type="button"
@@ -310,7 +310,7 @@ export const Header: FC<HeaderProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 300, overflowY: 'auto' }}>
                 {notifications.length === 0 ? (
                   <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                    No alerts logged
+                    No alerts
                   </div>
                 ) : (
                   notifications.map((n) => (
@@ -347,7 +347,7 @@ export const Header: FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Authentication State & Actions */}
+        {/* Login state */}
         {isAuthenticated && user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <div
@@ -362,7 +362,7 @@ export const Header: FC<HeaderProps> = ({
                 background: 'rgba(255, 255, 255, 0.05)',
                 border: '1px solid var(--border-subtle)',
               }}
-              title={`Logged in as ${user.username} (${user.role})${user.assigned_block_id ? ` - Scoped to Block #${user.assigned_block_id}` : ''}`}
+              title={`Logged in as ${user.username} (${user.role})${user.assigned_block_id ? `, block ${user.assigned_block_id} only` : ''}`}
             >
               <UserCheck
                 size={14}
@@ -396,7 +396,7 @@ export const Header: FC<HeaderProps> = ({
                     background: 'rgba(255, 255, 255, 0.08)',
                     color: 'var(--text-secondary)',
                   }}
-                  title={`Restricted to Block #${user.assigned_block_id}`}
+                  title={`Can only see block ${user.assigned_block_id}`}
                 >
                   BLK {user.assigned_block_id}
                 </span>
@@ -406,7 +406,7 @@ export const Header: FC<HeaderProps> = ({
               type="button"
               onClick={logout}
               className="btn btn-secondary auth-gate-btn"
-              title="Sign out of control room session"
+              title="Sign out"
               style={{ padding: '0.45rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
               aria-label="Sign out"
             >
@@ -417,7 +417,7 @@ export const Header: FC<HeaderProps> = ({
           <NavLink
             to="/login"
             className={({ isActive }) => `btn btn-secondary auth-gate-btn ${isActive ? 'active' : ''}`}
-            title="Sign in with credentials"
+            title="Sign in"
             style={{ padding: '0.45rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem' }}
           >
             <LogIn size={15} />
@@ -425,19 +425,19 @@ export const Header: FC<HeaderProps> = ({
           </NavLink>
         )}
 
-        {/* Mobile / Tablet Menu Toggle */}
+        {/* Phone and tablet menu button */}
         <button
           type="button"
           className="btn btn-secondary mobile-menu-toggle"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle navigation menu"
+          aria-label="Open or close the menu"
           aria-expanded={mobileMenuOpen}
         >
           {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
         </button>
       </div>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Phone menu */}
       {mobileMenuOpen && (
         <div className="mobile-nav-drawer" role="dialog" aria-modal="true">
           <div className="mobile-nav-section">
@@ -451,7 +451,7 @@ export const Header: FC<HeaderProps> = ({
                   setMobileMenuOpen(false);
                 }}
                 style={{ width: '100%' }}
-                aria-label="Select Monitoring Device"
+                aria-label="Choose a device"
               >
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -516,11 +516,11 @@ export const Header: FC<HeaderProps> = ({
               style={{ width: '100%', justifyContent: 'center', padding: '0.65rem' }}
             >
               <Play size={14} style={{ color: '#06b6d4' }} />
-              <span>Simulate Electrical Fault</span>
+              <span>Simulate fault</span>
             </button>
 
             <div
-              title={isLiveBackend ? 'Connected to FastAPI Backend (PostgreSQL)' : 'FastAPI Backend Disconnected or Unreachable'}
+              title={isLiveBackend ? 'Backend connected' : "Can't reach the backend"}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -536,7 +536,7 @@ export const Header: FC<HeaderProps> = ({
               }}
             >
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'currentColor' }}></span>
-              <span>{isLiveBackend ? 'BACKEND CONNECTED: POSTGRESQL LIVE' : 'BACKEND DISCONNECTED: FASTAPI OFFLINE'}</span>
+              <span>{isLiveBackend ? 'Backend connected' : 'Backend offline'}</span>
             </div>
           </div>
         </div>

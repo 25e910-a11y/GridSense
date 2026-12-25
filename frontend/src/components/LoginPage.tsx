@@ -16,54 +16,54 @@ import { useAuth } from '../context/useAuth';
 
 interface DemoAccount {
   username: string;
+  password: string;
   roleLabel: string;
   roleName: string;
   description: string;
   color: string;
 }
 
+// Same logins as database/seed.py. The admin login comes from backend/.env.
 const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     username: 'operator1',
+    password: 'operator123',
     roleLabel: 'Operator',
     roleName: 'operator',
-    description: 'Read-only live electrical telemetry and phase status (Block 1 scope)',
+    description: "Sees live readings for Block 1. Can't change anything.",
     color: '#10b981',
   },
   {
     username: 'shift_incharge1',
+    password: 'shift123',
     roleLabel: 'Shift In-Charge',
     roleName: 'shift_incharge',
-    description: 'Alarm acknowledgment & work order dispatch coordination',
+    description: 'Acknowledges faults and creates work orders',
     color: '#0ea5e9',
   },
   {
     username: 'engineer1',
+    password: 'engineer123',
     roleLabel: 'Electrical Engineer',
     roleName: 'electrical_engineer',
-    description: 'In-depth diagnostics, fault rectification & trend analysis',
+    description: 'Checks faults in detail and marks them fixed',
     color: '#8b5cf6',
   },
   {
     username: 'mgmt1',
+    password: 'mgmt123',
     roleLabel: 'Management',
     roleName: 'management',
-    description: 'Executive campus KPI summary & aggregate energy trends',
+    description: 'Sees the campus energy summary',
     color: '#ec4899',
   },
   {
     username: 'technician1',
+    password: 'tech123',
     roleLabel: 'Technician',
     roleName: 'technician',
-    description: 'Assigned maintenance work orders & repair attempt progress',
+    description: 'Works on the repairs assigned to them',
     color: '#f59e0b',
-  },
-  {
-    username: 'admin',
-    roleLabel: 'Administrator',
-    roleName: 'admin',
-    description: 'Substation relays, user privileges & security audit trail',
-    color: '#3b82f6',
   },
 ];
 
@@ -86,11 +86,11 @@ export const LoginPage: FC = () => {
 
     const cleanUsername = username.trim();
     if (!cleanUsername) {
-      setErrorMessage('Please enter your username.');
+      setErrorMessage('Enter your username.');
       return;
     }
     if (!password) {
-      setErrorMessage('Please enter your password.');
+      setErrorMessage('Enter your password.');
       return;
     }
 
@@ -99,7 +99,7 @@ export const LoginPage: FC = () => {
       const user = await login(cleanUsername, password);
       setSuccessUser(user.username);
       setTimeout(() => {
-        // Direct role-based redirection if coming from root or default
+        // Go to the first page for this role
         if (fromPath === '/live' || fromPath === '/') {
           if (user.role === 'management') {
             navigate('/management', { replace: true });
@@ -115,29 +115,29 @@ export const LoginPage: FC = () => {
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { detail?: string } }; message?: string };
       if (axiosErr.response?.status === 401) {
-        setErrorMessage('Invalid username or password. Please verify your credentials.');
+        setErrorMessage('Invalid username or password.');
       } else if (axiosErr.response?.status === 403) {
-        setErrorMessage('This user account is inactive or disabled. Contact system administration.');
+        setErrorMessage('This account is turned off. Ask an admin.');
       } else if (axiosErr.response?.data?.detail) {
-        setErrorMessage(`Authentication failed: ${axiosErr.response.data.detail}`);
+        setErrorMessage(`Login failed: ${axiosErr.response.data.detail}`);
       } else {
-        setErrorMessage('Unable to connect to authentication server. Please verify FastAPI backend is active.');
+        setErrorMessage("Can't reach the backend. Check that it is running.");
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSelectDemoAccount = (demoUser: string) => {
-    setUsername(demoUser);
-    setPassword('demo123');
+  const handleSelectDemoAccount = (account: DemoAccount) => {
+    setUsername(account.username);
+    setPassword(account.password);
     setErrorMessage(null);
   };
 
   return (
     <div style={{ maxWidth: 840, margin: '2rem auto', padding: '1rem' }}>
       <div className="glass-panel" style={{ padding: '2.5rem 2rem' }}>
-        {/* System Title and Branding Header */}
+        {/* Title */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2rem' }}>
           <div
             style={{
@@ -174,10 +174,10 @@ export const LoginPage: FC = () => {
                   fontWeight: 600,
                 }}
               >
-                ROLE-BASED CONTROL ROOM
+                GridSense
               </span>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                3-Phase 4-Wire Substation Monitoring Interface
+                3-phase, 4-wire supply
               </span>
             </div>
           </div>
@@ -222,7 +222,7 @@ export const LoginPage: FC = () => {
             }}
           >
             <CheckCircle size={18} style={{ flexShrink: 0, color: '#10b981' }} />
-            <span>Authenticated as <strong>{successUser}</strong>. Initializing secure session...</span>
+            <span>Signed in as <strong>{successUser}</strong>.</span>
           </div>
         )}
 
@@ -234,7 +234,7 @@ export const LoginPage: FC = () => {
                 htmlFor="username-input"
                 style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}
               >
-                Account Username
+                Username
               </label>
               <div style={{ position: 'relative' }}>
                 <User
@@ -284,7 +284,7 @@ export const LoginPage: FC = () => {
                   disabled={isSubmitting}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter account credentials"
+                  placeholder="Enter your password"
                   style={{
                     width: '100%',
                     padding: '0.65rem 0.75rem 0.65rem 2.25rem',
@@ -318,11 +318,11 @@ export const LoginPage: FC = () => {
               {isSubmitting ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  <span>Verifying Credentials...</span>
+                  <span>Signing in...</span>
                 </>
               ) : (
                 <>
-                  <span>Sign In to Control Room</span>
+                  <span>Sign in</span>
                   <ArrowRight size={16} />
                 </>
               )}
@@ -330,14 +330,14 @@ export const LoginPage: FC = () => {
           </div>
         </form>
 
-        {/* Quick Demo Credentials Switcher */}
+        {/* Demo logins */}
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1.5rem', marginBottom: '1.5rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
-              Operational Role Testing Profiles (Click to Load)
+              Demo logins (click one to fill it in)
             </span>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-              Password: demo123
+              Sample data only
             </span>
           </div>
 
@@ -346,7 +346,7 @@ export const LoginPage: FC = () => {
               <button
                 key={account.username}
                 type="button"
-                onClick={() => handleSelectDemoAccount(account.username)}
+                onClick={() => handleSelectDemoAccount(account)}
                 style={{
                   padding: '0.75rem 0.85rem',
                   borderRadius: 'var(--radius-md)',
@@ -388,7 +388,7 @@ export const LoginPage: FC = () => {
           </div>
         </div>
 
-        {/* Security & Access Boundary Notice */}
+        {/* Access note */}
         <div
           style={{
             padding: '0.85rem 1rem',
@@ -404,7 +404,7 @@ export const LoginPage: FC = () => {
         >
           <Shield size={16} style={{ color: '#38bdf8', flexShrink: 0 }} />
           <span>
-            Access to telemetry, alarm lifecycle, SSR contactor states, and campus topology is strictly restricted to authenticated personnel. All administrative mutations and relay commands are recorded in the system audit trail.
+            You need a login to see any data. Admin changes and relay commands are saved in the audit log.
           </span>
         </div>
       </div>

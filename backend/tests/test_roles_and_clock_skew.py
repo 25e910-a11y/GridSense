@@ -13,9 +13,7 @@ from app.models.user import User
 from app.models.work_order import WorkOrder
 
 
-# ======================================================================
-# 1. REGISTRATION AND ROLE ESCALATION
-# ======================================================================
+# Registration
 
 def test_anonymous_registration_cannot_escalate_roles(client):
     # 1. Anonymous requesting 'technician' must be blocked with 403
@@ -32,7 +30,7 @@ def test_anonymous_registration_cannot_escalate_roles(client):
         json={"username": "anon_admin", "password": "password123", "role": "admin"},
     )
     assert admin_res.status_code == 403
-    assert "administrative privileges" in admin_res.json()["detail"].lower()
+    assert "can't register as an admin" in admin_res.json()["detail"].lower()
 
     # 3. Anonymous requesting 'operator' succeeds
     op_res = client.post(
@@ -49,7 +47,7 @@ def test_authenticated_role_provisioning_hierarchy(
     technician_headers,
     admin_headers,
 ):
-    # Operator cannot provision technician or admin
+    # Operator can't create technician or admin
     op_tech = client.post(
         "/auth/register",
         json={"username": "op_created_tech", "password": "password123", "role": "technician"},
@@ -64,7 +62,7 @@ def test_authenticated_role_provisioning_hierarchy(
     )
     assert op_admin.status_code == 403
 
-    # Technician cannot provision technician or admin
+    # Technician can't create technician or admin
     tech_tech = client.post(
         "/auth/register",
         json={"username": "tech_created_tech", "password": "password123", "role": "technician"},
@@ -72,7 +70,7 @@ def test_authenticated_role_provisioning_hierarchy(
     )
     assert tech_tech.status_code == 403
 
-    # Admin CAN provision technician, admin, and operator
+    # Admin can create technician, admin, and operator
     adm_tech = client.post(
         "/auth/register",
         json={"username": "admin_created_tech", "password": "password123", "role": "technician"},
@@ -90,9 +88,7 @@ def test_authenticated_role_provisioning_hierarchy(
     assert adm_adm.json()["role"] == "admin"
 
 
-# ======================================================================
-# 2. SECURE ADMINISTRATOR PROVISIONING
-# ======================================================================
+# First admin account
 
 def test_initial_admin_provisioning_validation(db, monkeypatch):
     # Ensure no admin exists
@@ -102,13 +98,13 @@ def test_initial_admin_provisioning_validation(db, monkeypatch):
     # 1. Missing username or password -> raises ValueError
     monkeypatch.setattr("app.core.security.settings.ADMIN_USERNAME", None)
     monkeypatch.setattr("app.core.security.settings.ADMIN_PASSWORD", None)
-    with pytest.raises(ValueError, match="ADMIN_USERNAME is missing"):
+    with pytest.raises(ValueError, match="ADMIN_USERNAME is not set"):
         ensure_initial_admin(db)
 
     # 2. Missing password -> raises ValueError
     monkeypatch.setattr("app.core.security.settings.ADMIN_USERNAME", "sysadmin")
     monkeypatch.setattr("app.core.security.settings.ADMIN_PASSWORD", "")
-    with pytest.raises(ValueError, match="ADMIN_PASSWORD is missing"):
+    with pytest.raises(ValueError, match="ADMIN_PASSWORD is not set"):
         ensure_initial_admin(db)
 
     # 3. Known insecure password ('admin', 'password', '123456') -> raises ValueError
@@ -117,16 +113,16 @@ def test_initial_admin_provisioning_validation(db, monkeypatch):
         ensure_initial_admin(db)
 
     monkeypatch.setattr("app.core.security.settings.ADMIN_PASSWORD", "password")
-    with pytest.raises(ValueError, match="known insecure or default credential"):
+    with pytest.raises(ValueError, match="too common"):
         ensure_initial_admin(db)
 
     # 4. Username equals password -> raises ValueError
     monkeypatch.setattr("app.core.security.settings.ADMIN_USERNAME", "supersecret12")
     monkeypatch.setattr("app.core.security.settings.ADMIN_PASSWORD", "supersecret12")
-    with pytest.raises(ValueError, match="cannot be identical"):
+    with pytest.raises(ValueError, match="the same as"):
         ensure_initial_admin(db)
 
-    # 5. Strong non-default credentials -> successfully provisions admin
+    # 5. Strong non-default credentials -> successfully creates admin
     monkeypatch.setattr("app.core.security.settings.ADMIN_USERNAME", "root_admin")
     monkeypatch.setattr("app.core.security.settings.ADMIN_PASSWORD", "ValidStrongPass2026!")
     new_admin = ensure_initial_admin(db)
@@ -144,9 +140,7 @@ def test_initial_admin_provisioning_validation(db, monkeypatch):
     assert not verify_password("AnotherPassword999!", same_admin.password_hash)
 
 
-# ======================================================================
-# 3. JWT SECRET VALIDATION AND ENVIRONMENT FAIL-SAFES
-# ======================================================================
+# JWT secret
 
 def test_production_jwt_secret_validation():
     # Production with missing secret -> fails validation
@@ -174,9 +168,7 @@ def test_production_jwt_secret_validation():
     assert len(dev_settings.JWT_SECRET) >= 32
 
 
-# ======================================================================
-# 4. AUDIT ENDPOINT AUTHORIZATION
-# ======================================================================
+# Audit log access
 
 def test_audit_endpoint_strict_admin_authorization(
     client,
@@ -184,20 +176,20 @@ def test_audit_endpoint_strict_admin_authorization(
     technician_headers,
     admin_headers,
 ):
-    # 1. Anonymous -> 401 Unauthorized
+    # 1. Anonymous -> 401
     res_anon = client.get("/audit/")
     assert res_anon.status_code == 401
     assert "Not authenticated" in res_anon.json()["detail"]
 
-    # 2. Operator -> 403 Forbidden
+    # 2. Operator -> 403
     res_op = client.get("/audit/", headers=operator_headers)
     assert res_op.status_code == 403
-    assert "Operation not permitted" in res_op.json()["detail"]
+    assert "can't do this" in res_op.json()["detail"]
 
-    # 3. Technician -> 403 Forbidden
+    # 3. Technician -> 403
     res_tech = client.get("/audit/", headers=technician_headers)
     assert res_tech.status_code == 403
-    assert "Operation not permitted" in res_tech.json()["detail"]
+    assert "can't do this" in res_tech.json()["detail"]
 
     # 4. Admin -> 200 OK
     res_admin = client.get("/audit/", headers=admin_headers)
@@ -205,9 +197,7 @@ def test_audit_endpoint_strict_admin_authorization(
     assert isinstance(res_admin.json(), list)
 
 
-# ======================================================================
-# 5. MULTI-PHASE TELEMETRY FRESHNESS AND CLOCK SKEW TOLERANCE
-# ======================================================================
+# Old readings and clock skew
 
 def test_one_fresh_phase_cannot_mask_stale_phases(client, admin_headers, db):
     dev = Device(device_id="FRESH-STALE-DEV", name="Multi-Phase Test Unit", is_active=True)
@@ -264,7 +254,7 @@ def test_future_dated_telemetry_rejection_and_exclusion(client, admin_headers, i
         headers=ingest_headers,
     )
     assert res_skew.status_code == 400
-    assert "clock skew" in res_skew.json()["detail"].lower()
+    assert "in the future" in res_skew.json()["detail"].lower()
 
     # 2. Even if a future record exists in the DB, the live dashboard excludes it
     now = datetime.now(timezone.utc)
@@ -283,9 +273,7 @@ def test_future_dated_telemetry_rejection_and_exclusion(client, admin_headers, i
     assert res_dash.json()["system_status"] == "Offline"
 
 
-# ======================================================================
-# 6. RELAY TRUTHFULNESS AND AUTHORIZATION ERROR PROPAGATION
-# ======================================================================
+# Relays
 
 def test_relay_command_rejection_and_hardware_truthfulness(
     client,
@@ -310,10 +298,10 @@ def test_relay_command_rejection_and_hardware_truthfulness(
     db.add(relay)
     db.commit()
 
-    # 1. Operator attempts to toggle relay ON -> rejected with 403 Forbidden
+    # 1. Operator attempts to toggle relay ON -> rejected with 403
     op_res = client.post(f"/relays/{relay.id}/on", headers=operator_headers)
     assert op_res.status_code == 403
-    assert "Operation not permitted" in op_res.json()["detail"]
+    assert "can't do this" in op_res.json()["detail"]
 
     # Verify state in DB remains untouched
     db.refresh(relay)
@@ -321,7 +309,7 @@ def test_relay_command_rejection_and_hardware_truthfulness(
     assert relay.actual_state is None
     assert relay.is_on is False
 
-    # 2. Administrator issues ON command -> accepted as command, but hardware_verified is False
+    # 2. Administrator issues ON command -> saved, but hardware_verified stays False
     adm_res = client.post(f"/relays/{relay.id}/on", headers=admin_headers)
     assert adm_res.status_code == 200
     data = adm_res.json()
@@ -330,12 +318,10 @@ def test_relay_command_rejection_and_hardware_truthfulness(
     assert data["is_on"] is True
     assert data["actual_state"] is None
     assert data["hardware_verified"] is False
-    assert "awaiting physical contactor feedback" in data["message"]
+    assert "not confirmed" in data["message"]
 
 
-# ======================================================================
-# 7. ENDPOINT READ AUTHORIZATION MATRIX (STAGE 3A.2.2)
-# ======================================================================
+# Who can read what
 
 def test_read_endpoints_authorization_matrix(
     client,
@@ -377,7 +363,7 @@ def test_read_endpoints_authorization_matrix(
     db.add_all([notif, wo])
     db.commit()
 
-    # 1. Unauthenticated requests to sensitive read endpoints return 401 Unauthorized
+    # 1. Unauthenticated requests to sensitive read endpoints return 401
     assert client.get("/relays/").status_code == 401
     assert client.get(f"/relays/{relay.id}").status_code == 401
     assert client.get("/faults/").status_code == 401
@@ -388,7 +374,7 @@ def test_read_endpoints_authorization_matrix(
     assert client.get(f"/maintenance/work-orders/{wo.id}").status_code == 401
 
     # 2. Operator role:
-    # - Permitted on relays, faults, notifications (returns 200)
+    # - Allowed on relays, faults, notifications (returns 200)
     assert client.get("/relays/", headers=operator_headers).status_code == 200
     assert client.get(f"/relays/{relay.id}", headers=operator_headers).status_code == 200
     assert client.get("/faults/", headers=operator_headers).status_code == 200
@@ -399,14 +385,14 @@ def test_read_endpoints_authorization_matrix(
     # - Forbidden on maintenance work orders (returns 403)
     wo_op_list = client.get("/maintenance/work-orders", headers=operator_headers)
     assert wo_op_list.status_code == 403
-    assert any(msg in wo_op_list.json()["detail"] for msg in ("Operation not permitted", "Permission denied"))
+    assert any(msg in wo_op_list.json()["detail"] for msg in ("can't do this", "Permission denied"))
 
     wo_op_detail = client.get(f"/maintenance/work-orders/{wo.id}", headers=operator_headers)
     assert wo_op_detail.status_code == 403
-    assert any(msg in wo_op_detail.json()["detail"] for msg in ("Operation not permitted", "Permission denied"))
+    assert any(msg in wo_op_detail.json()["detail"] for msg in ("can't do this", "Permission denied"))
 
     # 3. Technician role:
-    # - Permitted on relays, faults, notifications, and maintenance work orders (returns 200)
+    # - Allowed on relays, faults, notifications, and maintenance work orders (returns 200)
     assert client.get("/relays/", headers=technician_headers).status_code == 200
     assert client.get(f"/relays/{relay.id}", headers=technician_headers).status_code == 200
     assert client.get("/faults/", headers=technician_headers).status_code == 200
@@ -417,7 +403,7 @@ def test_read_endpoints_authorization_matrix(
     assert client.get(f"/maintenance/work-orders/{wo.id}", headers=technician_headers).status_code == 200
 
     # 4. Admin role:
-    # - Permitted on all endpoints (returns 200)
+    # - Allowed on all endpoints (returns 200)
     assert client.get("/relays/", headers=admin_headers).status_code == 200
     assert client.get(f"/relays/{relay.id}", headers=admin_headers).status_code == 200
     assert client.get("/faults/", headers=admin_headers).status_code == 200

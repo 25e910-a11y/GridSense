@@ -39,13 +39,13 @@ export function App() {
   const [isLiveBackend, setIsLiveBackend] = useState<boolean>(false);
   const [isSimulateOpen, setIsSimulateOpen] = useState<boolean>(false);
 
-  // Lifecycle & race-condition guard refs
+  // Used to ignore replies that arrive after a device switch or page change
   const isMountedRef = useRef<boolean>(true);
   const activeDeviceIdRef = useRef<number>(1);
   const telemetryReqGenRef = useRef<number>(0);
   const auxReqGenRef = useRef<number>(0);
 
-  // Data states
+  // Data
   const [devices, setDevices] = useState<Device[]>([]);
   const [liveData, setLiveData] = useState<LiveDashboardResponse | null>(null);
   const [history, setHistory] = useState<TelemetryHistoryItem[]>([]);
@@ -96,7 +96,7 @@ export function App() {
     };
   }, [isAuthenticated]);
 
-  // Reset history and track loading state on device change to avoid stale waveform display
+  // Clear the chart when the device changes, so old data is not shown
   const handleSelectDevice = useCallback((deviceId: number) => {
     if (deviceId === activeDeviceIdRef.current) return;
     activeDeviceIdRef.current = deviceId;
@@ -122,15 +122,15 @@ export function App() {
         (err) => {
           const isOffline = !isLiveBackend || err?.code === 'ERR_NETWORK' || err?.message?.includes('Network Error');
           const msg = isOffline
-            ? 'FastAPI backend is disconnected or unreachable. Reconnect backend to load historical records.'
-            : (err?.response?.data?.detail || err?.message || 'Historical telemetry request failed.');
+            ? "Can't reach the backend. Start it to load past readings."
+            : (err?.response?.data?.detail || err?.message || 'Could not load past readings.');
           return { ok: false as const, error: msg };
         }
       );
 
       const [dash, histResult] = await Promise.all([dashPromise, histPromise]);
 
-      // Guard against race conditions: drop obsolete responses if device changed, newer request dispatched, or unmounted
+      // Ignore this reply if the device changed, a newer request was sent, or the page closed
       if (!isMountedRef.current || telemetryReqGenRef.current !== reqGen || activeDeviceIdRef.current !== targetDeviceId) {
         return;
       }
@@ -151,9 +151,9 @@ export function App() {
       if (!isMountedRef.current || telemetryReqGenRef.current !== reqGen || activeDeviceIdRef.current !== targetDeviceId) {
         return;
       }
-      console.error('Error refreshing telemetry:', err);
+      console.error('Could not refresh readings:', err);
       setHistory([]);
-      setHistoryError('Historical telemetry request failed unexpectedly.');
+      setHistoryError('Could not load past readings.');
     } finally {
       if (isMountedRef.current && telemetryReqGenRef.current === reqGen && activeDeviceIdRef.current === targetDeviceId) {
         setIsHistoryLoading(false);
@@ -161,13 +161,13 @@ export function App() {
     }
   }, [selectedDeviceId, isLiveBackend, isAuthenticated]);
 
-  // Secondary data refresh: faults, work orders, relays, notifications, audit (role-aware)
+  // Refresh faults, work orders, relays, notifications and the audit log (depends on role)
   const refreshAuxiliaryData = useCallback(async () => {
     if (!selectedDeviceId) return;
     const auxReqGen = ++auxReqGenRef.current;
     const targetDeviceId = selectedDeviceId;
 
-    // Check backend health status dynamically during poll
+    // Check that the backend is up
     api.checkHealth()
       .then((h) => {
         if (isMountedRef.current) setIsLiveBackend(h.is_live);
@@ -176,7 +176,7 @@ export function App() {
         if (isMountedRef.current) setIsLiveBackend(false);
       });
 
-    // Do not poll protected endpoints when anonymous (preserves clean kiosk mode)
+    // Skip pages that need a login when nobody is logged in
     if (!isAuthenticated) {
       return;
     }
@@ -210,11 +210,11 @@ export function App() {
       setWorkOrders(wList);
       setAuditLogs(aList);
     } catch (err) {
-      console.error('Error refreshing aux data:', err);
+      console.error('Could not refresh faults, work orders or relays:', err);
     }
   }, [selectedDeviceId, isAuthenticated, user?.role]);
 
-  // Polling loop: dynamic settlement-based polling for live telemetry (2.5s post-settle), 6s for aux
+  // Refresh readings 2.5 s after the last reply, and everything else every 6 s
   useEffect(() => {
     let isCancelled = false;
     let telemetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -225,7 +225,7 @@ export function App() {
       try {
         await refreshLiveTelemetry();
       } catch (err) {
-        console.error('Unhandled telemetry poll error:', err);
+        console.error('Reading refresh failed:', err);
       } finally {
         if (!isCancelled && isMountedRef.current) {
           telemetryTimer = setTimeout(pollTelemetry, 2500);
@@ -238,11 +238,11 @@ export function App() {
       try {
         await refreshAuxiliaryData();
       } catch (err) {
-        console.error('Unhandled aux poll error:', err);
+        console.error('Background refresh failed:', err);
       }
     };
 
-    // Immediate initial poll on mount or device switch
+    // Load straight away on first open or device switch
     pollTelemetry();
     pollAuxiliary();
 
@@ -257,7 +257,7 @@ export function App() {
     };
   }, [refreshLiveTelemetry, refreshAuxiliaryData]);
 
-  // Action handlers
+  // Button actions
   const handleAcknowledgeFault = async (faultId: number, technician: string) => {
     await api.acknowledgeFault(faultId, technician);
     await refreshAuxiliaryData();
@@ -277,7 +277,7 @@ export function App() {
       diagnosis,
     });
     await refreshAuxiliaryData();
-    // Only navigate to /maintenance for authorized technician and admin roles; operators remain on /faults
+    // Technicians and admins go to /maintenance. Everyone else stays on /faults.
     if (user?.role === 'technician' || user?.role === 'admin') {
       navigate('/maintenance');
     }
@@ -347,7 +347,7 @@ export function App() {
 
   return (
     <div className="app-container">
-      {/* Universal Header with Real Routing & Responsive Drawer */}
+      {/* Header */}
       <Header
         devices={devices}
         selectedDeviceId={selectedDeviceId}
@@ -360,10 +360,10 @@ export function App() {
         isLiveBackend={isLiveBackend}
       />
 
-      {/* Main Content Area Driven by Real Browser Routes */}
+      {/* Pages */}
       <main className="main-content">
         <Routes>
-          {/* Default redirect: based on role or fallback */}
+          {/* Home: go to the first page for this role */}
           <Route
             path="/"
             element={
@@ -377,7 +377,7 @@ export function App() {
             }
           />
 
-          {/* Route: /live -> 3-Phase Live Telemetry Stream (Protected) */}
+          {/* Route: /live: live readings */}
           <Route
             path="/live"
             element={
@@ -398,7 +398,7 @@ export function App() {
                       }}
                     >
                       <TrendingUp size={15} style={{ color: '#0ea5e9' }} />
-                      <span>View Historical Trends &amp; Waveforms</span>
+                      <span>View past readings</span>
                     </Link>
                   </div>
                 </div>
@@ -406,7 +406,7 @@ export function App() {
             }
           />
 
-          {/* Route: /history -> Power & Harmonic Waveforms (Protected) */}
+          {/* Route: /history: charts of past readings */}
           <Route
             path="/history"
             element={
@@ -420,7 +420,7 @@ export function App() {
             }
           />
 
-          {/* Route: /faults -> Fault Lifecycle Registry (Authenticated Staff) */}
+          {/* Route: /faults: fault list */}
           <Route
             path="/faults"
             element={
@@ -436,13 +436,13 @@ export function App() {
             }
           />
 
-          {/* Route: /maintenance -> Work Orders & Repair Attempts */}
+          {/* Route: /maintenance: work orders */}
           <Route
             path="/maintenance"
             element={
               <RoleRoute
                 allowedRoles={['technician', 'electrical_engineer', 'shift_incharge', 'admin']}
-                pageTitle="Maintenance Work Orders"
+                pageTitle="Work orders"
               >
                 <MaintenanceBoard
                   workOrders={workOrders}
@@ -453,13 +453,13 @@ export function App() {
             }
           />
 
-          {/* Route: /relays -> SSR Relay Contactors (Shift In-Charge, Electrical Engineer, Admin) */}
+          {/* Route: /relays: relays */}
           <Route
             path="/relays"
             element={
               <RoleRoute
                 allowedRoles={['shift_incharge', 'electrical_engineer', 'admin']}
-                pageTitle="Phase Relay Contactors"
+                pageTitle="Relays"
               >
                 <RelayControls
                   relays={relays}
@@ -471,13 +471,13 @@ export function App() {
             }
           />
 
-          {/* Route: /management -> Executive KPI Summary & Trends */}
+          {/* Route: /management: campus summary */}
           <Route
             path="/management"
             element={
               <RoleRoute
                 allowedRoles={['management', 'admin']}
-                pageTitle="Executive Management KPI Summary"
+                pageTitle="Campus summary"
               >
                 <ManagementDashboard
                   campusHierarchy={campusHierarchy}
@@ -487,7 +487,7 @@ export function App() {
             }
           />
 
-          {/* Route: /campus -> Campus Distribution Hierarchy (Protected) */}
+          {/* Route: /campus: blocks, floors and devices */}
           <Route
             path="/campus"
             element={
@@ -504,11 +504,11 @@ export function App() {
             }
           />
 
-          {/* Route: /users -> User & Role Administration (Administrator Only) */}
+          {/* Route: /users: users and roles (admin only) */}
           <Route
             path="/users"
             element={
-              <RoleRoute allowedRoles={['admin']} pageTitle="User & Role Administration">
+              <RoleRoute allowedRoles={['admin']} pageTitle="Users and roles">
                 <UserManagementView
                   blocks={campusHierarchy.blocks}
                   floors={campusHierarchy.floors}
@@ -517,17 +517,17 @@ export function App() {
             }
           />
 
-          {/* Route: /audit -> Security & Operations Audit Trail (Administrator Only) */}
+          {/* Route: /audit: audit log (admin only) */}
           <Route
             path="/audit"
             element={
-              <RoleRoute allowedRoles={['admin']} pageTitle="Security & Operations Audit Trail">
+              <RoleRoute allowedRoles={['admin']} pageTitle="Audit log">
                 <AuditLogView logs={auditLogs} />
               </RoleRoute>
             }
           />
 
-          {/* Route: /login -> Clean Stage 3 Authentication Gate */}
+          {/* Route: /login: sign in */}
           <Route
             path="/login"
             element={
@@ -537,12 +537,12 @@ export function App() {
             }
           />
 
-          {/* Route: 404 Not Found Page */}
+          {/* Page not found */}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
 
-      {/* Fault & Scenario Simulation Modal */}
+      {/* Simulate fault window */}
       <SimulateModal
         isOpen={isSimulateOpen}
         onClose={() => setIsSimulateOpen(false)}
