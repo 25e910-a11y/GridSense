@@ -6,6 +6,28 @@ Each panel gets a small node that reads voltage, current, power, energy, frequen
 
 This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme). Stage 1 and Stage 2 are cleared. We submitted the working prototype for Stage 3 in December 2026.
 
+## Stage 3 prototype and test results
+
+For Stage 3 we built the node on a breadboard and measured one phase (R): a Seeed XIAO ESP32-S3, one PZEM-004T V4 with a CT, a DS18B20 and a DS3231. Mains wiring sits on screw terminals, off the breadboard.
+
+![Stage 3 prototype on our bench](docs/images/stage3-prototype.webp)
+
+We logged live single-phase mains for 3.75 hours on 20 December 2026, from a fused feed and an MCB and RCD protected socket, with a lamp as the load.
+
+| What we measured | Target | Result |
+|---|---|---|
+| Time between readings | 10 s or less | 7 s (median) |
+| Delay before a reading shows, 95% of readings | 120 s or less | 52 s |
+| Unattended logging | 3 h or more | 3.75 h, 1,102 readings |
+| Mains voltage | Inside 195.5 to 253 V | 202 to 208 V, 205.4 V average |
+| Frequency | | 49.8 to 50.1 Hz |
+| Power factor | | 0.96 (median) |
+| Communication fault | Caught and logged | 1 of 1 caught, logged with its time and cleared |
+
+![Dashboard during the test](docs/images/stage3-dashboard.webp)
+
+Next: get the rev D.1 controller PCB made, add PZEM modules for the Y and B phases, put the node in an enclosure and test on a real 3-phase supply.
+
 ## What is built so far
 
 | Part | State |
@@ -14,6 +36,8 @@ This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme).
 | Dashboard (React + TypeScript) | Working. Builds with no TypeScript errors. |
 | Database seed with sample campus, panels and readings | Working |
 | Built-in simulator | Working. Simulated readings are stored and shown as simulated. |
+| Stage 3 prototype, one phase (R), breadboard | Working. Tested 3.75 h on live mains (see above). |
+| Controller PCB rev D.1 | Designed in EasyEDA, passes DRC, not made yet |
 | Node firmware (XIAO ESP32-S3) | Not in this repo yet |
 | Hand-drawn schematic scan | Not in this repo yet |
 | KiCad schematic | Planned, will be added as the schematic is redrawn |
