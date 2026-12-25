@@ -13,10 +13,10 @@ export const AuditLogView: FC<AuditLogViewProps> = ({ logs }) => {
         <ScrollText size={22} style={{ color: '#0ea5e9' }} />
         <div>
           <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
-            System Audit Trail &amp; Operational Security Log
+            Audit log
           </h2>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            Tamper-evident record of administrative actions, technician attempts, relay actuations, and rule engine telemetry evaluations
+            A record of who did what: admin changes, repairs, relay commands and faults
           </span>
         </div>
       </div>
@@ -26,18 +26,18 @@ export const AuditLogView: FC<AuditLogViewProps> = ({ logs }) => {
           <thead>
             <tr>
               <th>ID</th>
-              <th>Actor</th>
-              <th>Action Executed</th>
-              <th>Target Entity</th>
-              <th>Details / Payload</th>
-              <th>Timestamp (UTC)</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Item</th>
+              <th>Details</th>
+              <th>Time (UTC)</th>
             </tr>
           </thead>
           <tbody>
             {logs.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                  No audit log entries recorded.
+                  Nothing logged yet.
                 </td>
               </tr>
             ) : (

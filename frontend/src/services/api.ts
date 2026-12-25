@@ -33,7 +33,7 @@ const apiClient = axios.create({
   },
 });
 
-// Attach Authorization header if session token exists
+// Send the login token if there is one
 apiClient.interceptors.request.use((config) => {
   try {
     const token = sessionStorage.getItem(TOKEN_KEY);
@@ -41,12 +41,12 @@ apiClient.interceptors.request.use((config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
   } catch {
-    // Gracefully handle environments where sessionStorage is restricted
+    // sessionStorage can be blocked in some browsers
   }
   return config;
 });
 
-// Intercept 401s to clear session and trigger logout handler (excluding login requests)
+// On a 401, clear the token and log out (but not for a failed login)
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -109,7 +109,7 @@ export const api = {
     return [];
   },
 
-  // Send Telemetry (Explicit Test Injection - Real Backend Request)
+  // Send test readings
   async ingestTelemetry(payload: {
     device_id: number;
     phase: string;
@@ -222,7 +222,7 @@ export const api = {
     return res.data;
   },
 
-  // Audit Logs (strictly admin)
+  // Audit log (admin only)
   async getAuditLogs(): Promise<AuditLog[]> {
     const res = await apiClient.get<AuditLog[]>('/audit/?limit=25');
     if (Array.isArray(res.data)) {
@@ -231,7 +231,7 @@ export const api = {
     return [];
   },
 
-  // Management Dashboard Summary
+  // Campus summary
   async getManagementSummary(): Promise<ManagementSummary | null> {
     try {
       const res = await apiClient.get<ManagementSummary>('/dashboard/summary');
@@ -241,7 +241,7 @@ export const api = {
     }
   },
 
-  // User Administration (Admin Only)
+  // Users (admin only)
   async getUsers(): Promise<UserItem[]> {
     try {
       const res = await apiClient.get<UserItem[]>('/auth/users');
@@ -267,7 +267,7 @@ export const api = {
     return res.data;
   },
 
-  // Campus Hierarchy
+  // Campus
   async getCampusHierarchy(): Promise<{ colleges: College[]; blocks: Block[]; floors: Floor[] }> {
     try {
       const [collegesRes, blocksRes, floorsRes] = await Promise.all([
@@ -285,14 +285,14 @@ export const api = {
     }
   },
 
-  // Authentication & Session Management
+  // Login
   async login(username: string, password: string): Promise<LoginResponse> {
     const res = await apiClient.post<LoginResponse>('/auth/login', { username, password });
     if (res.data && res.data.access_token) {
       try {
         sessionStorage.setItem(TOKEN_KEY, res.data.access_token);
       } catch {
-        // Fallback for restricted storage environments
+        // sessionStorage is blocked
       }
     }
     return res.data;

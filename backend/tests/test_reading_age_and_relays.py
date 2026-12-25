@@ -8,8 +8,8 @@ from app.models.telemetry import Telemetry
 
 def test_telemetry_future_clock_skew_rejection(client, admin_headers, ingest_headers, db):
     """
-    Verify that telemetry samples with timestamps exceeding CLOCK_SKEW_TOLERANCE_SECONDS
-    are strictly rejected with HTTP 400 to preserve telemetry integrity.
+    Verify that telemetry samples dated further ahead than CLOCK_SKEW_TOLERANCE_SECONDS
+    are refused with HTTP 400.
     """
     dev = Device(device_id="CLOCK-TEST-01", name="Clock Skew Feeder", is_active=True)
     db.add(dev)
@@ -37,7 +37,7 @@ def test_telemetry_future_clock_skew_rejection(client, admin_headers, ingest_hea
         headers=ingest_headers,
     )
     assert res_future.status_code == 400
-    assert "future beyond allowable clock skew" in res_future.json()["detail"]
+    assert "in the future" in res_future.json()["detail"]
 
     # 2. Timestamp within tolerance -> 200
     valid_time = datetime.now(timezone.utc)
@@ -65,9 +65,9 @@ def test_telemetry_future_clock_skew_rejection(client, admin_headers, ingest_hea
 
 def test_live_dashboard_stale_and_partial_phase_truthfulness(client, ingest_headers, admin_headers, db):
     """
-    Verify that live dashboard enforces complete, fresh 3-phase telemetry.
+    The live dashboard needs a recent reading on all three phases.
     Missing phases or stale readings must report system_status 'Offline',
-    never falsely declaring 'Normal' when measurements are incomplete.
+    never 'Normal' when a phase is missing.
     """
     dev = Device(device_id="PARTIAL-DEV-01", name="Partial Phase Monitor", is_active=True)
     db.add(dev)
@@ -130,7 +130,7 @@ def test_live_dashboard_stale_and_partial_phase_truthfulness(client, ingest_head
     assert dash_stale.status_code == 200
     assert dash_stale.json()["system_status"] == "Offline"
 
-    # 3. Update Phase B with a fresh timestamp -> status transitions to 'Normal'
+    # 3. Update Phase B with a fresh timestamp -> status becomes 'Normal'
     fresh_time = datetime.now(timezone.utc)
     db.add(Telemetry(
         device_id=dev.id,
@@ -159,10 +159,10 @@ def test_live_dashboard_stale_and_partial_phase_truthfulness(client, ingest_head
 
 def test_relay_command_never_falsely_claims_physical_actuation(client, admin_headers, operator_headers, db):
     """
-    Verify that issuing a relay toggle command:
+    A relay command:
     - Sets commanded_state to target value
-    - Explicitly returns hardware_verified = False
-    - Retains actual_state = None (or prior verified state)
+    - Returns hardware_verified = False
+    - Leaves actual_state alone
     - Rejects inactive relays with 400
     """
     dev = Device(device_id="RELAY-TEST-DEV", name="SSR Feeder", is_active=True)
@@ -182,12 +182,12 @@ def test_relay_command_never_falsely_claims_physical_actuation(client, admin_hea
     db.add(relay)
     db.commit()
 
-    # 1. Admin turns relay ON -> returns acceptance, but NOT verified actuation
+    # 1. Admin turns relay ON -> command saved, real state not confirmed
     res_on = client.post(f"/relays/{relay.id}/on", headers=admin_headers)
     assert res_on.status_code == 200
     data_on = res_on.json()
     assert data_on["status"] == "success"
-    assert "awaiting physical contactor feedback" in data_on["message"]
+    assert "not confirmed" in data_on["message"]
     assert data_on["commanded_state"] is True
     assert data_on["is_on"] is True
     assert data_on["actual_state"] is None

@@ -88,7 +88,7 @@ def get_faults(
         validate_device_access(device_id, user=current_user, db=db)
         query = query.filter(Fault.device_id == device_id)
     else:
-        # Filter faults by user's assigned location scope
+        # Only faults in the user's block or floor
         if current_user.assigned_block_id is not None:
             valid_floor_ids = [f.id for f in db.query(Floor.id).filter(Floor.block_id == current_user.assigned_block_id).all()]
             valid_dev_ids = [d.id for d in db.query(Device.id).filter(Device.floor_id.in_(valid_floor_ids)).all()]

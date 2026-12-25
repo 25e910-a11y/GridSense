@@ -26,7 +26,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm.cmd run dev',
+    command: 'npm run dev',
     url: BASE_URL,
     reuseExistingServer: true,
     timeout: 30000,

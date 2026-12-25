@@ -49,7 +49,7 @@ def create_telemetry(
     elif caller == "device" and device is not None and device.ingest_key:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid device ingestion key: this device has its own key",
+            detail="Wrong key. This device has its own ingest key.",
         )
 
     if device is None:
@@ -63,14 +63,14 @@ def create_telemetry(
     if sample_time.tzinfo is None:
         sample_time = sample_time.replace(tzinfo=timezone.utc)
 
-    # Clock skew policy: Reject samples with timestamps in the future beyond tolerance
+    # Refuse readings dated too far in the future
     future_skew = (sample_time - received_at).total_seconds()
     if future_skew > settings.CLOCK_SKEW_TOLERANCE_SECONDS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                f"Telemetry timestamp is in the future beyond allowable clock skew "
-                f"({int(future_skew)}s > {settings.CLOCK_SKEW_TOLERANCE_SECONDS}s)"
+                f"Reading time is {int(future_skew)} s in the future. "
+                f"The limit is {settings.CLOCK_SKEW_TOLERANCE_SECONDS} s."
             ),
         )
 
@@ -170,7 +170,7 @@ def get_telemetry(
         validate_device_access(device_id, user=current_user, db=db)
         query = query.filter(Telemetry.device_id == device_id)
     else:
-        # Scope by user's assigned location if constrained
+        # Only the user's block or floor
         if current_user.assigned_block_id is not None:
             valid_floor_ids = [f.id for f in db.query(Floor.id).filter(Floor.block_id == current_user.assigned_block_id).all()]
             valid_dev_ids = [d.id for d in db.query(Device.id).filter(Device.floor_id.in_(valid_floor_ids)).all()]

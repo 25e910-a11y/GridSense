@@ -30,10 +30,10 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
       if (data) {
         setSummary(data);
       } else {
-        setError('Unable to load management summary metrics from backend.');
+        setError('Could not load the summary.');
       }
     } catch {
-      setError('Communication failure with management telemetry aggregator.');
+      setError("Can't reach the backend.");
     } finally {
       setIsLoading(false);
     }
@@ -48,12 +48,12 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
           if (data) {
             setSummary(data);
           } else {
-            setError('Unable to load management summary metrics from backend.');
+            setError('Could not load the summary.');
           }
         }
       } catch {
         if (!ignore) {
-          setError('Communication failure with management telemetry aggregator.');
+          setError("Can't reach the backend.");
         }
       } finally {
         if (!ignore) {
@@ -72,7 +72,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Header Banner */}
+      {/* Title */}
       <div className="glass-panel" style={{ padding: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -94,7 +94,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <h1 style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                  Campus Energy &amp; Executive Operational KPI Summary
+                  Campus summary
                 </h1>
                 <span
                   style={{
@@ -108,11 +108,11 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
                     fontWeight: 600,
                   }}
                 >
-                  EXECUTIVE VIEW
+                  Management
                 </span>
               </div>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0' }}>
-                Aggregated 3-phase power trends, incident volumes, and infrastructure health across campus blocks
+                Power, energy and open faults across the blocks you can see
               </p>
             </div>
           </div>
@@ -125,7 +125,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}
           >
             <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-            <span>Refresh KPIs</span>
+            <span>Refresh</span>
           </button>
         </div>
       </div>
@@ -145,13 +145,13 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
         </div>
       )}
 
-      {/* Primary KPI Cards Grid */}
+      {/* Totals */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
         {/* Total Active Power */}
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-              Campus Active Power
+              Power now
             </span>
             <Zap size={18} style={{ color: '#38bdf8' }} />
           </div>
@@ -160,7 +160,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
             <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginLeft: 4 }}>kW</span>
           </div>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 4, display: 'block' }}>
-            Instantaneous 3-phase demand
+            Latest reading, all phases added up
           </span>
         </div>
 
@@ -168,7 +168,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-              Cumulative Energy
+              Total energy
             </span>
             <Activity size={18} style={{ color: '#34d399' }} />
           </div>
@@ -177,34 +177,34 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
             <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginLeft: 4 }}>kWh</span>
           </div>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 4, display: 'block' }}>
-            Total metered campus consumption
+            Added up from every meter
           </span>
         </div>
 
-        {/* Monitored Substations */}
+        {/* Devices online */}
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-              Active Substations
+              Devices
             </span>
             <Building2 size={18} style={{ color: '#a78bfa' }} />
           </div>
           <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#fff', fontFamily: 'var(--font-mono)' }}>
             {summary ? summary.active_devices : devices.filter((d) => d.is_active).length}
             <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginLeft: 6 }}>
-              / {summary ? summary.total_devices : devices.length} Units
+              / {summary ? summary.total_devices : devices.length}
             </span>
           </div>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 4, display: 'block' }}>
-            {campusHierarchy.blocks.length} Blocks Monitored
+            {campusHierarchy.blocks.length} blocks
           </span>
         </div>
 
-        {/* Unresolved Incidents */}
+        {/* Open faults */}
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-              Unresolved Incidents
+              Open faults
             </span>
             <AlertTriangle size={18} style={{ color: (summary?.open_faults_count || 0) > 0 ? '#ef4444' : '#10b981' }} />
           </div>
@@ -217,39 +217,39 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
             }}
           >
             {summary ? summary.open_faults_count : '--'}
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginLeft: 6 }}>Alarms</span>
+            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginLeft: 6 }}></span>
           </div>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: 4, display: 'block' }}>
-            {summary?.open_work_orders_count ?? 0} Active Work Orders
+            {summary?.open_work_orders_count ?? 0} open work orders
           </span>
         </div>
       </div>
 
-      {/* Block-Wise Infrastructure Summary Table */}
+      {/* Blocks */}
       <div className="glass-panel" style={{ padding: '1.5rem' }}>
         <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', marginBottom: '0.5rem' }}>
-          Campus Block Infrastructure Status
+          Blocks
         </h2>
         <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-          Distribution breakdown by college facilities, feeder panels, and physical monitoring hardware
+          Floors and devices in each block
         </p>
 
         <div className="table-responsive">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Block Name</th>
-                <th>Block Code</th>
-                <th>Monitored Floors</th>
-                <th>Assigned Hardware</th>
-                <th>Operating State</th>
+                <th>Block</th>
+                <th>Code</th>
+                <th>Floors</th>
+                <th>Devices</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
               {campusHierarchy.blocks.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                    No campus blocks registered in database.
+                    No blocks added yet.
                   </td>
                 </tr>
               ) : (
@@ -309,7 +309,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
         </div>
       </div>
 
-      {/* Governance & Compliance Notice */}
+      {/* Note on accuracy */}
       <div
         style={{
           padding: '1rem 1.25rem',
@@ -325,7 +325,7 @@ export const ManagementDashboard: FC<ManagementDashboardProps> = ({ campusHierar
       >
         <Clock size={18} style={{ color: '#38bdf8', flexShrink: 0 }} />
         <span>
-          Figures are worked out from the latest reading of each PZEM-004T V4 at the monitoring points you can see. The modules have not yet been checked against a reference meter. Relay commands are recorded only and are not wired to any SSR.
+          These figures come from the latest reading of each PZEM-004T V4 you can see. The modules have not yet been checked against a reference meter. Relay commands are recorded only and are not wired to any SSR.
         </span>
       </div>
     </div>

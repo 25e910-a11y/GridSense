@@ -14,7 +14,7 @@
   --text-muted: #64748b;
   --text-inverse: #020617;
 
-  /* 3-Phase standard palette */
+  /* Phase colours */
   --phase-r: #f43f5e;
   --phase-r-glow: rgba(244, 63, 94, 0.25);
   --phase-r-bg: rgba(244, 63, 94, 0.08);
@@ -449,7 +449,7 @@ code, .mono-val {
   font-weight: 500;
 }
 
-/* Big Summary Row */
+/* Totals row */
 .summary-strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -507,7 +507,7 @@ code, .mono-val {
   color: #fff;
 }
 
-/* Charts / Analysis Section */
+/* Charts */
 .chart-card {
   padding: 1.5rem;
   border-radius: var(--radius-lg);
@@ -662,7 +662,7 @@ code, .mono-val {
   color: #fff;
 }
 
-/* Severity Pill */
+/* Severity label */
 .severity-pill {
   display: inline-flex;
   align-items: center;
@@ -786,7 +786,7 @@ code, .mono-val {
 }
 
 /* ==========================================================================
-   Responsive Navigation & Mobile Drawer (Stage 2)
+   Phone menu
    ========================================================================== */
 
 .brand-badge-pill {
@@ -891,7 +891,7 @@ code, .mono-val {
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.15);
 }
 
-/* Breakpoint rules for responsiveness */
+/* Smaller screens */
 @media (max-width: 1120px) {
   .desktop-nav {
     display: none !important;

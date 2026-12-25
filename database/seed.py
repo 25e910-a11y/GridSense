@@ -1,12 +1,12 @@
 """
-Database Seeding Script for IoT Power Monitoring & Fault Identification System.
+Fills the database with sample data.
 Seeds:
-- Hierarchy: College -> Blocks -> Floors
-- Devices: Main Substation Unit (XIAO-PM-001) and Feeder Monitor (XIAO-PM-002)
-- Relays: 3-Phase Solid State Relays (SSR-R, SSR-Y, SSR-B) on GPIO 7, 8, 9
-- Initial 3-Phase Telemetry: Nominal balanced telemetry for Phases R, Y, and B
-- Role Accounts: Operator, Shift In-Charge, Electrical Engineer, Management, Technician, Admin
-- Sample Fault & Maintenance Work Order
+- One college with blocks and floors
+- Two devices (XIAO-PM-001 and XIAO-PM-002)
+- Three relays (GPIO 7, 8, 9)
+- One normal reading per phase
+- One demo login per role
+- One sample fault and work order
 """
 
 import sys
@@ -58,7 +58,7 @@ def seed_database():
                 college_id=college.id,
                 name="Main Administrative Block",
                 code="BLK-ADMIN",
-                description="Substation distribution panel and administrative offices",
+                description="Main panel and offices",
             )
             db.add(block_admin)
 
@@ -131,9 +131,9 @@ def seed_database():
         existing_relays = db.query(Relay).filter(Relay.device_id == dev1.id).all()
         if not existing_relays:
             relay_configs = [
-                (1, "Phase R Solid-State Contactor (SSR-R)", 7),
-                (2, "Phase Y Solid-State Contactor (SSR-Y)", 8),
-                (3, "Phase B Solid-State Contactor (SSR-B)", 9),
+                (1, "Phase R solid state relay (SSR-R)", 7),
+                (2, "Phase Y solid state relay (SSR-Y)", 8),
+                (3, "Phase B solid state relay (SSR-B)", 9),
             ]
             for num, name, pin in relay_configs:
                 relay = Relay(
@@ -147,9 +147,9 @@ def seed_database():
                     is_active=True,
                 )
                 db.add(relay)
-            print("Seeded SSR relays on GPIO 7, 8, 9")
+            print("Added relays on GPIO 7, 8 and 9")
 
-        # 6. Telemetry: ensure all 3 phases (R, Y, B) exist so dashboard computes 'Normal'
+        # 6. One reading per phase, so the dashboard shows 'Normal'
         sample_time = now - timedelta(seconds=10)
         phase_data = [
             ("R", 230.4, 4.35, 982.0, 142.68, 0.98, 50.02, 34.6),
@@ -183,15 +183,15 @@ def seed_database():
             action="database_seeded",
             entity_type="system",
             entity_id=dev1.id,
-            detail="Seeded campus hierarchy, devices, SSR relays, and 3-phase telemetry.",
+            detail="Added sample campus, devices, relays and readings.",
             created_at=now,
         )
         db.add(audit)
 
-        # 8. Seed Role Accounts
+        # 8. Demo logins
         ensure_initial_admin(db)
 
-        # Operator 1: Scoped to Admin Block (Block 1)
+        # Operator: Admin Block only
         op1 = db.query(User).filter(User.username == "operator1").first()
         if not op1:
             db.add(User(
@@ -205,7 +205,7 @@ def seed_database():
         elif op1.assigned_block_id is None:
             op1.assigned_block_id = block_admin.id
 
-        # Shift In-Charge 1: Scoped to Admin Block (Block 1)
+        # Shift in-charge: Admin Block only
         shift1 = db.query(User).filter(User.username == "shift_incharge1").first()
         if not shift1:
             db.add(User(
@@ -217,7 +217,7 @@ def seed_database():
                 created_at=now,
             ))
 
-        # Electrical Engineer 1: Campus-wide technical investigation
+        # Electrical engineer: whole campus
         eng1 = db.query(User).filter(User.username == "engineer1").first()
         if not eng1:
             db.add(User(
@@ -228,7 +228,7 @@ def seed_database():
                 created_at=now,
             ))
 
-        # Management 1: Campus-wide read-only aggregate oversight
+        # Management: whole campus, view only
         mgmt1 = db.query(User).filter(User.username == "mgmt1").first()
         if not mgmt1:
             db.add(User(
@@ -239,7 +239,7 @@ def seed_database():
                 created_at=now,
             ))
 
-        # Technician 1: Primary maintenance tech
+        # Technician 1
         tech1 = db.query(User).filter(User.username == "technician1").first()
         if not tech1:
             db.add(User(
@@ -250,7 +250,7 @@ def seed_database():
                 created_at=now,
             ))
 
-        # Technician 2: Secondary maintenance tech (used to verify work order isolation)
+        # Technician 2 (to check that technicians can't see each other's work orders)
         tech2 = db.query(User).filter(User.username == "technician2").first()
         if not tech2:
             db.add(User(
@@ -261,7 +261,7 @@ def seed_database():
                 created_at=now,
             ))
 
-        # 9. Seed Sample Fault and Work Order if none exist
+        # 9. A sample fault and work order, if there are none
         if not db.query(Fault).filter(Fault.device_id == dev1.id).first():
             sample_fault = Fault(
                 device_id=dev1.id,
@@ -272,7 +272,7 @@ def seed_database():
                 measured_value=34.2,
                 expected_value=32.0,
                 unit="A",
-                description="Phase Y current (34.2A) exceeded nominal threshold (32.0A) during peak load",
+                description="Phase Y current 34.2 A is above the 32 A limit",
                 status="detected",
                 detected_at=now - timedelta(minutes=15),
             )
@@ -283,15 +283,15 @@ def seed_database():
                 fault_id=sample_fault.id,
                 assigned_to="technician1",
                 status="assigned",
-                diagnosis="Inspect Phase Y sub-panel contactors and feeder balance",
+                diagnosis="Check the phase Y load and connections",
                 created_by="shift_incharge1",
                 created_at=now - timedelta(minutes=10),
             )
             db.add(sample_wo)
-            print("Seeded sample fault and maintenance work order for demonstration")
+            print("Added a sample fault and work order")
 
         db.commit()
-        print("Database successfully seeded with realistic 3-phase power monitoring data and full role accounts!")
+        print("Sample data added.")
 
     except Exception as e:
         db.rollback()

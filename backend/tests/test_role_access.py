@@ -14,10 +14,9 @@ from app.models.work_order import WorkOrder
 
 def test_unauthenticated_requests_fail_on_all_data_endpoints(client, db):
     """
-    Phase 2 A Requirement:
-    Authentication is mandatory for all data access.
+    Every data endpoint needs a login.
     All telemetry, history, fault, maintenance, relay, campus/device, audit endpoints
-    must enforce authentication on the server and return 401 Unauthorized.
+    must return 401 without one.
     """
     endpoints_401 = [
         "/dashboard/live?device_id=1",
@@ -52,7 +51,7 @@ def test_shift_incharge_role_permissions(
     db,
 ):
     """
-    Phase 2 B: Shift In-Charge
+    Shift In-Charge
     - View monitoring and faults
     - Review alarms, acknowledge faults (200)
     - Coordinate and assign response work / work orders (200)
@@ -73,17 +72,17 @@ def test_shift_incharge_role_permissions(
     db.add_all([relay, fault])
     db.commit()
 
-    # 1. Permitted reads
+    # 1. Can read
     assert client.get(f"/dashboard/live?device_id={dev.id}", headers=shift_incharge_headers).status_code == 200
     assert client.get("/faults/", headers=shift_incharge_headers).status_code == 200
     assert client.get("/devices/", headers=shift_incharge_headers).status_code == 200
 
-    # 2. Permitted actions: Acknowledge alarm
+    # 2. Can: Acknowledge alarm
     ack_res = client.put(f"/faults/{fault.id}/acknowledge", headers=shift_incharge_headers)
     assert ack_res.status_code == 200
     assert ack_res.json()["status"] == "success"
 
-    # 3. Permitted actions: Create & assign work order to technician
+    # 3. Can: Create & assign work order to technician
     wo_res = client.post(
         "/maintenance/work-orders",
         json={
@@ -96,11 +95,11 @@ def test_shift_incharge_role_permissions(
     assert wo_res.status_code == 200
     assert "work_order_id" in wo_res.json()
 
-    # 4. Denied actions: Relay command (403)
+    # 4. Can't: Relay command (403)
     relay_res = client.post(f"/relays/{relay.id}/on", headers=shift_incharge_headers)
     assert relay_res.status_code == 403
 
-    # 5. Denied actions: User administration (403)
+    # 5. Can't: User administration (403)
     user_res = client.get("/auth/users", headers=shift_incharge_headers)
     assert user_res.status_code == 403
 
@@ -111,7 +110,7 @@ def test_electrical_engineer_role_permissions(
     db,
 ):
     """
-    Phase 2 B: Electrical Engineer
+    Electrical Engineer
     - Access detailed measurements, diagnostics, fault history
     - Manage technical fault-resolution workflow (rectify faults)
     - View and coordinate maintenance
@@ -142,12 +141,12 @@ def test_electrical_engineer_role_permissions(
     db.add(wo)
     db.commit()
 
-    # 1. Permitted reads
+    # 1. Can read
     assert client.get(f"/dashboard/live?device_id={dev.id}", headers=engineer_headers).status_code == 200
     assert client.get("/faults/", headers=engineer_headers).status_code == 200
     assert client.get("/maintenance/work-orders", headers=engineer_headers).status_code == 200
 
-    # 2. Permitted actions: Rectify fault with technical notes
+    # 2. Can: Rectify fault with technical notes
     rect_res = client.put(
         f"/faults/{fault.id}/rectify",
         params={"resolution": "Phase balance restored by re-routing single-phase loads on feeder 2B."},
@@ -155,7 +154,7 @@ def test_electrical_engineer_role_permissions(
     )
     assert rect_res.status_code == 200
 
-    # 3. Permitted actions: Update work order
+    # 3. Can: Update work order
     wo_update = client.put(
         f"/maintenance/work-orders/{wo.id}/status",
         json={"status": "restored", "diagnosis": "Loads rebalanced"},
@@ -163,7 +162,7 @@ def test_electrical_engineer_role_permissions(
     )
     assert wo_update.status_code == 200
 
-    # 4. Denied actions: Relay actuation (403)
+    # 4. Can't: Relay command (403)
     assert client.post(f"/relays/{relay.id}/on", headers=engineer_headers).status_code == 403
 
 
@@ -173,8 +172,8 @@ def test_management_role_permissions(
     db,
 ):
     """
-    Phase 2 B: Management
-    - High-level KPIs and summaries (GET /dashboard/summary)
+    Management
+    - Campus summary (GET /dashboard/summary)
     - Read-only across authorised locations
     - Denied relay commands (403), fault mutation (403), user admin (403)
     """
@@ -193,31 +192,31 @@ def test_management_role_permissions(
     db.add_all([relay, fault])
     db.commit()
 
-    # 1. Permitted aggregate KPI summary
+    # 1. Can see the campus summary
     summary_res = client.get("/dashboard/summary", headers=management_headers)
     assert summary_res.status_code == 200
     data = summary_res.json()
     assert "total_devices" in data
     assert "open_faults_count" in data
 
-    # 2. Permitted read-only monitoring
+    # 2. Can see readings
     assert client.get(f"/dashboard/live?device_id={dev.id}", headers=management_headers).status_code == 200
     assert client.get("/faults/", headers=management_headers).status_code == 200
 
-    # 3. Denied mutations: Acknowledge fault (403)
+    # 3. Can't: Acknowledge fault (403)
     assert client.put(f"/faults/{fault.id}/acknowledge", headers=management_headers).status_code == 403
 
-    # 4. Denied mutations: Rectify fault (403)
+    # 4. Can't: Rectify fault (403)
     assert client.put(f"/faults/{fault.id}/rectify", params={"resolution": "Management fix"}, headers=management_headers).status_code == 403
 
-    # 5. Denied mutations: Create work order (403)
+    # 5. Can't: Create work order (403)
     assert client.post(
         "/maintenance/work-orders",
         json={"fault_id": fault.id, "assigned_to": "tech_tester"},
         headers=management_headers,
     ).status_code == 403
 
-    # 6. Denied mutations: Relay commands (403)
+    # 6. Can't: Relay commands (403)
     assert client.post(f"/relays/{relay.id}/on", headers=management_headers).status_code == 403
 
 
@@ -229,7 +228,6 @@ def test_technician_work_order_isolation(
     db,
 ):
     """
-    Phase 2 B & Phase 5 (Item 4):
     Users cannot change URL or resource ID to access another technician's work order.
     Technicians can only access and update work orders assigned to them.
     """
@@ -271,12 +269,12 @@ def test_technician_work_order_isolation(
     # 2. Directly querying my own work order -> 200 OK
     assert client.get(f"/maintenance/work-orders/{my_wo.id}", headers=technician_headers).status_code == 200
 
-    # 3. Directly querying another technician's work order by ID -> 403 Forbidden!
+    # 3. Directly querying another technician's work order by ID -> 403
     other_get = client.get(f"/maintenance/work-orders/{other_wo.id}", headers=technician_headers)
     assert other_get.status_code == 403
-    assert "Technicians may only view work orders assigned to their account" in other_get.json()["detail"]
+    assert "Technicians can only see their own work orders" in other_get.json()["detail"]
 
-    # 4. Attempting to add attempt note to another technician's work order -> 403 Forbidden!
+    # 4. Attempting to add attempt note to another technician's work order -> 403
     attempt_res = client.post(
         f"/maintenance/work-orders/{other_wo.id}/attempts",
         json={"note": "Hacked attempt"},
@@ -284,7 +282,7 @@ def test_technician_work_order_isolation(
     )
     assert attempt_res.status_code == 403
 
-    # 5. Attempting to update status on another technician's work order -> 403 Forbidden!
+    # 5. Attempting to update status on another technician's work order -> 403
     status_res = client.put(
         f"/maintenance/work-orders/{other_wo.id}/status",
         json={"status": "restored"},
@@ -298,8 +296,7 @@ def test_location_scoping_enforcement(
     db,
 ):
     """
-    Phase 2 B & Phase 5 (Item 4):
-    Users cannot access buildings/floors/devices outside account's authorized scope.
+    Users cannot access buildings/floors/devices outside their own block or floor.
     """
     col = College(name="Tech Campus", code="TC-01")
     db.add(col)
@@ -339,10 +336,10 @@ def test_location_scoping_enforcement(
     res_a = client.get(f"/dashboard/live?device_id={dev_in_a.id}", headers=scoped_headers)
     assert res_a.status_code == 200
 
-    # 2. Access to device in Block B -> 403 Forbidden!
+    # 2. Access to device in Block B -> 403
     res_b = client.get(f"/dashboard/live?device_id={dev_in_b.id}", headers=scoped_headers)
     assert res_b.status_code == 403
-    assert "outside authorized operational location scope" in res_b.json()["detail"]
+    assert "outside the area you can see" in res_b.json()["detail"]
 
     # 3. Querying devices list returns only devices in Block A
     dev_list = client.get("/devices/", headers=scoped_headers).json()
@@ -353,7 +350,7 @@ def test_location_scoping_enforcement(
 
 def test_unknown_role_fails_closed(client, db):
     """
-    Phase 2 C: Fail closed if a user's role or permissions are missing, invalid or unknown.
+    Users with a missing or unknown role can't do anything.
     """
     bad_user = User(
         username="hacker_unknown_role",
@@ -368,7 +365,7 @@ def test_unknown_role_fails_closed(client, db):
     token = create_access_token(bad_user.username, bad_user.role)
     bad_headers = {"Authorization": f"Bearer {token}"}
 
-    # Any permission-guarded endpoint fails closed with 403
+    # Any protected endpoint returns 403
     assert client.get("/maintenance/work-orders", headers=bad_headers).status_code == 403
     assert client.get("/audit/", headers=bad_headers).status_code == 403
     assert client.put("/faults/1/acknowledge", headers=bad_headers).status_code == 403

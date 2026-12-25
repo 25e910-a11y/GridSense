@@ -86,10 +86,10 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
           <Wrench size={20} style={{ color: '#0ea5e9' }} />
           <div>
             <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
-              Maintenance Dispatch &amp; Work Order Tracker
+              Work orders
             </h2>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              Phase E standard lifecycle: Assigned → In Progress → Restored → Closed
+              Assigned, in progress, restored, closed
             </span>
           </div>
         </div>
@@ -104,7 +104,7 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
 
           {workOrders.length === 0 ? (
             <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              No active work orders. Dispatched faults will appear here.
+              No work orders. New ones show up here.
             </div>
           ) : (
             workOrders.map((order) => {
@@ -143,7 +143,7 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
                   </div>
 
                   <strong style={{ fontSize: '0.88rem', color: '#fff', display: 'block', marginBottom: 4 }}>
-                    {order.fault_type || 'Electrical Maintenance Order'}
+                    {order.fault_type || 'Electrical repair'}
                   </strong>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
@@ -159,7 +159,7 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
           )}
         </div>
 
-        {/* Selected Order Detail & Timeline */}
+        {/* Selected work order */}
         {selectedOrder ? (
           <div
             style={{
@@ -172,12 +172,12 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
               gap: '1.25rem',
             }}
           >
-            {/* Order Header & Actions */}
+            {/* Title and buttons */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <h3 style={{ fontSize: '1.15rem', color: '#fff', fontWeight: 700 }}>
-                    Work Order #{selectedOrder.id}: {selectedOrder.fault_type || 'Maintenance Incident'}
+                    Work Order #{selectedOrder.id}: {selectedOrder.fault_type || 'Repair'}
                   </h3>
                   <span
                     style={{
@@ -195,12 +195,12 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
                   </span>
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', gap: 14 }}>
-                  <span>Assigned To: <strong style={{ color: '#fff' }}>{selectedOrder.assigned_to}</strong></span>
-                  <span>Dispatched: <strong style={{ color: '#fff' }}>{new Date(selectedOrder.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong></span>
+                  <span>Assigned to: <strong style={{ color: '#fff' }}>{selectedOrder.assigned_to}</strong></span>
+                  <span>Created: <strong style={{ color: '#fff' }}>{new Date(selectedOrder.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong></span>
                 </div>
               </div>
 
-              {/* Status Action Buttons */}
+              {/* Buttons */}
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 {selectedOrder.status === 'assigned' && (
                   <button
@@ -218,7 +218,7 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
                     type="button"
                     className="btn btn-success"
                     style={{ fontSize: '0.75rem' }}
-                    onClick={() => changeStatus(selectedOrder.id, 'restored', 'Load balanced and restored to nominal operating parameters.')}
+                    onClick={() => changeStatus(selectedOrder.id, 'restored', 'Repair done.')}
                   >
                     <CheckSquare size={13} />
                     Mark Restored
@@ -229,10 +229,10 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
                     type="button"
                     className="btn btn-secondary"
                     style={{ fontSize: '0.75rem', borderColor: '#10b981', color: '#34d399' }}
-                    onClick={() => changeStatus(selectedOrder.id, 'closed', selectedOrder.diagnosis || 'Restored and verified.')}
+                    onClick={() => changeStatus(selectedOrder.id, 'closed', selectedOrder.diagnosis || 'Checked and closed.')}
                   >
                     <CheckCircle2 size={13} />
-                    Close After Normal Reading
+                    Close
                   </button>
                 )}
               </div>
@@ -247,11 +247,11 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
               </div>
             )}
 
-            {/* Diagnosis / Initial Findings */}
+            {/* What to check */}
             {selectedOrder.diagnosis && (
               <div style={{ padding: '0.85rem', borderRadius: 8, background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
                 <span style={{ fontSize: '0.75rem', color: '#38bdf8', fontWeight: 600, display: 'block', marginBottom: 2 }}>
-                  Diagnosis &amp; Inspection Plan
+                  What to check
                 </span>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-primary)', margin: 0 }}>
                   {selectedOrder.diagnosis}
@@ -259,16 +259,16 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
               </div>
             )}
 
-            {/* Timeline of Work Attempts */}
+            {/* Notes */}
             <div>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.05em', display: 'block', marginBottom: '0.75rem' }}>
-                Chronological Activity &amp; Field Attempts ({(selectedOrder.attempts || []).length})
+                Notes ({(selectedOrder.attempts || []).length})
               </span>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: 220, overflowY: 'auto', paddingRight: 4 }}>
                 {(!selectedOrder.attempts || selectedOrder.attempts.length === 0) ? (
                   <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-                    No work attempts logged yet. Post an attempt note below.
+                    No notes yet. Add one below.
                   </div>
                 ) : (
                   selectedOrder.attempts.map((attempt, idx) => (
@@ -299,14 +299,14 @@ export const MaintenanceBoard: FC<MaintenanceBoardProps> = ({
               </div>
             </div>
 
-            {/* Add Attempt Form */}
+            {/* Add a note */}
             {selectedOrder.status !== 'closed' && (
               <form onSubmit={handleSendAttempt} style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
                 <input
                   type="text"
                   className="form-input"
                   style={{ padding: '0.5rem 0.85rem', fontSize: '0.82rem' }}
-                  placeholder="Log field measurement, test note, or action taken..."
+                  placeholder="What did you check, measure or change?"
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
                   disabled={isSubmitting}

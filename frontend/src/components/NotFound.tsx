@@ -8,11 +8,11 @@ export const NotFound: FC = () => {
   const quickRoutes = [
     { path: '/live', label: 'Live Monitor', icon: Activity },
     { path: '/history', label: 'History & Trends', icon: TrendingUp },
-    { path: '/faults', label: 'Fault Registry', icon: AlertTriangle },
+    { path: '/faults', label: 'Faults', icon: AlertTriangle },
     { path: '/maintenance', label: 'Work Orders', icon: Wrench },
-    { path: '/relays', label: 'Relay Control', icon: ToggleLeft },
-    { path: '/campus', label: 'Campus Hierarchy', icon: Building },
-    { path: '/audit', label: 'Audit Trail', icon: ScrollText },
+    { path: '/relays', label: 'Relays', icon: ToggleLeft },
+    { path: '/campus', label: 'Campus', icon: Building },
+    { path: '/audit', label: 'Audit log', icon: ScrollText },
   ];
 
   return (
@@ -53,11 +53,11 @@ export const NotFound: FC = () => {
         </span>
 
         <h1 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#fff', marginTop: '1rem', marginBottom: '0.5rem' }}>
-          Unrecognized Substation Console Route
+          Page not found
         </h1>
 
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', maxWidth: 520, margin: '0 auto 1.5rem', lineHeight: 1.6 }}>
-          The path <code style={{ color: '#38bdf8', background: 'rgba(56, 189, 248, 0.1)', padding: '2px 6px', borderRadius: 4 }}>{location.pathname}</code> does not match any active telemetry, diagnostics, or administration endpoints in this monitoring station.
+          There is nothing at <code style={{ color: '#38bdf8', background: 'rgba(56, 189, 248, 0.1)', padding: '2px 6px', borderRadius: 4 }}>{location.pathname}</code>. The link may be old or typed wrong.
         </p>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginBottom: '2rem' }}>
@@ -67,13 +67,13 @@ export const NotFound: FC = () => {
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none', padding: '0.6rem 1.25rem' }}
           >
             <ArrowLeft size={16} />
-            Return to Live Telemetry
+            Back to live readings
           </Link>
         </div>
 
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1.5rem', textAlign: 'left' }}>
           <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', letterSpacing: '0.05em', marginBottom: '0.75rem' }}>
-            Valid Monitoring Station Routes
+            Try one of these
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             {quickRoutes.map((r) => {

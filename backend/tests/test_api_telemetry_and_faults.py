@@ -134,7 +134,7 @@ def test_device_telemetry_and_fault_lifecycle(
     assert ack_res.status_code == 200
     assert ack_res.json()["status"] == "success"
 
-    # 8. Rectify fault (Technician permitted)
+    # 8. Rectify fault
     rect_res = client.put(
         f"/faults/{fault_id}/rectify",
         params={"resolution": "Tap changer adjusted on transformer"},

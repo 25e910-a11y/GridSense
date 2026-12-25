@@ -24,7 +24,7 @@ type MetricType = 'voltage' | 'current' | 'power' | 'temperature';
 export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, error = null }) => {
   const [selectedMetric, setSelectedMetric] = useState<MetricType>('voltage');
 
-  // Pivot telemetry items by sampled_at timestamp so R, Y, B are combined into one object per timestamp
+  // Put R, Y and B readings with the same sample time into one row
   const chartDataMap = new Map<string, { time: string; timestamp: number; R?: number; Y?: number; B?: number }>();
 
   history.forEach((item) => {
@@ -40,7 +40,7 @@ export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, 
 
     const entry = chartDataMap.get(timeKey)!;
     // Sensor or communication errors are gaps in the chart, not drops to zero.
-    // Same usable-quality rule as the backend rule engine. Temperature comes from
+    // Same rule as the backend alarm rules. Temperature comes from
     // the enclosure DS18B20, so it is kept even when a PZEM reading failed.
     const quality = item.data_quality?.trim().toLowerCase();
     const usable = quality == null || ['good', 'ok', 'valid', 'estimated'].includes(quality);
@@ -60,7 +60,7 @@ export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, 
   };
 
   const metricTitles: Record<MetricType, string> = {
-    voltage: 'Phase Voltage, line to neutral (V RMS)',
+    voltage: 'Phase voltage, line to neutral (V RMS)',
     current: 'Phase Current (A RMS)',
     power: '3-Phase Active Power (Watts)',
     temperature: 'Enclosure Temperature (°C)',
@@ -74,12 +74,12 @@ export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, 
           <div>
             <h2 className="chart-title">{metricTitles[selectedMetric]}</h2>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              Phase-wise trend synchronization (R: Red, Y: Yellow, B: Blue)
+              R is red, Y is yellow, B is blue
             </span>
           </div>
         </div>
 
-        {/* Metric Selector Pills */}
+        {/* What to plot */}
         <div className="chart-controls">
           <div className="pill-group">
             <button
@@ -114,12 +114,12 @@ export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, 
         </div>
       </div>
 
-      {/* Chart container */}
+      {/* Chart */}
       <div style={{ width: '100%', height: 320 }}>
         {isLoading ? (
           <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             <Activity size={20} className="animate-spin" style={{ marginRight: 8, color: '#0ea5e9' }} />
-            <span>Loading time-series telemetry...</span>
+            <span>Loading readings...</span>
           </div>
         ) : error ? (
           <div
@@ -138,7 +138,7 @@ export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, 
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <AlertTriangle size={20} style={{ color: '#f59e0b' }} />
-              <span style={{ fontWeight: 600 }}>Historical Telemetry Unavailable</span>
+              <span style={{ fontWeight: 600 }}>Could not load past readings</span>
             </div>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', maxWidth: 440 }}>
               {error}
@@ -147,7 +147,7 @@ export const PowerCharts: FC<PowerChartsProps> = ({ history, isLoading = false, 
         ) : chartData.length === 0 ? (
           <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             <Activity size={20} style={{ marginRight: 8, color: 'var(--text-muted)' }} />
-            <span>No time-series telemetry recorded for this device</span>
+            <span>No past readings for this device</span>
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">

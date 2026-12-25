@@ -55,12 +55,12 @@ class Settings(BaseSettings):
         if env in {"production", "prod", "staging"}:
             if not self.JWT_SECRET or self.JWT_SECRET.strip() in INSECURE_JWT_SECRETS or len(self.JWT_SECRET.strip()) < 32:
                 raise ValueError(
-                    "Production security configuration error: JWT_SECRET must be set in environment "
-                    "to a strong, non-default secret of at least 32 characters."
+                    "JWT_SECRET must be set in production. "
+                    "Use a random value of at least 32 characters."
                 )
         else:
             if not self.JWT_SECRET or not self.JWT_SECRET.strip():
-                # Provide a persistent development default or ephemeral secret if not supplied
+                # In development, use a temporary secret if none is set
                 self.JWT_SECRET = "dev-insecure-test-key-only-not-for-production-use-32chars"
         return self
 

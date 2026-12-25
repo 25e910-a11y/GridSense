@@ -15,9 +15,7 @@ router = APIRouter(
 )
 
 
-# --------------------------------------------------
-# CREATE RELAY (Admin Only)
-# --------------------------------------------------
+# Create a relay (admin only)
 
 @router.post("/")
 def create_relay(
@@ -35,7 +33,7 @@ def create_relay(
             detail="Device not found",
         )
 
-    # Prevent duplicate relay number on same device
+    # Relay numbers must be unique on a device
     existing = (
         db.query(Relay)
         .filter(
@@ -87,9 +85,7 @@ def create_relay(
     }
 
 
-# --------------------------------------------------
-# GET ALL RELAYS (Read operation)
-# --------------------------------------------------
+# List relays
 
 @router.get("/")
 def get_relays(
@@ -103,7 +99,7 @@ def get_relays(
         validate_device_access(device_id, user=current_user, db=db)
         query = query.filter(Relay.device_id == device_id)
     else:
-        # Scoped by user's assigned location
+        # Only the user's block or floor
         if current_user.assigned_block_id is not None:
             valid_floor_ids = [f.id for f in db.query(Floor.id).filter(Floor.block_id == current_user.assigned_block_id).all()]
             valid_dev_ids = [d.id for d in db.query(Device.id).filter(Device.floor_id.in_(valid_floor_ids)).all()]
@@ -115,9 +111,7 @@ def get_relays(
     return query.all()
 
 
-# --------------------------------------------------
-# GET SINGLE RELAY (Read operation)
-# --------------------------------------------------
+# Get one relay
 
 @router.get("/{relay_id}")
 def get_relay(
@@ -137,9 +131,7 @@ def get_relay(
     return relay
 
 
-# --------------------------------------------------
-# TURN RELAY ON (Admin Only)
-# --------------------------------------------------
+# Turn a relay on (admin only)
 
 @router.post("/{relay_id}/on")
 def turn_relay_on(
@@ -161,7 +153,7 @@ def turn_relay_on(
             detail="Relay is inactive",
         )
 
-    # Update commanded_state; physical feedback remains unverified
+    # Only the command is saved. The real relay state is not known.
     relay.commanded_state = True
     relay.is_on = True
 
@@ -179,7 +171,7 @@ def turn_relay_on(
 
     return {
         "status": "success",
-        "message": "Relay ON command accepted; awaiting physical contactor feedback",
+        "message": "ON command saved. The real relay state is not confirmed.",
         "relay_id": relay.id,
         "commanded_state": relay.commanded_state,
         "is_on": relay.is_on,
@@ -188,9 +180,7 @@ def turn_relay_on(
     }
 
 
-# --------------------------------------------------
-# TURN RELAY OFF (Admin Only)
-# --------------------------------------------------
+# Turn a relay off (admin only)
 
 @router.post("/{relay_id}/off")
 def turn_relay_off(
@@ -212,7 +202,7 @@ def turn_relay_off(
             detail="Relay is inactive",
         )
 
-    # Update commanded_state; physical feedback remains unverified
+    # Only the command is saved. The real relay state is not known.
     relay.commanded_state = False
     relay.is_on = False
 
@@ -230,7 +220,7 @@ def turn_relay_off(
 
     return {
         "status": "success",
-        "message": "Relay OFF command accepted; awaiting physical contactor feedback",
+        "message": "OFF command saved. The real relay state is not confirmed.",
         "relay_id": relay.id,
         "commanded_state": relay.commanded_state,
         "is_on": relay.is_on,

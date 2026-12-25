@@ -8,9 +8,7 @@ from app.models.user import User
 from app.models.work_order import WorkOrder
 
 
-# ======================================================================
-# 1. AUTH LOGIN CONTRACT & CREDENTIAL VALIDATION
-# ======================================================================
+# Login
 
 def test_auth_login_contract_and_credential_validation(client, db):
     # Setup users for each role
@@ -55,7 +53,7 @@ def test_auth_login_contract_and_credential_validation(client, db):
     assert res_bad_pw.status_code == 401
     assert "invalid credentials" in res_bad_pw.json()["detail"].lower()
 
-    # 3. Non-existent username -> 401 (not 404, preventing account enumeration)
+    # 3. Non-existent username -> 401 (not 404)
     res_bad_user = client.post(
         "/auth/login",
         json={"username": "non_existent_account_123", "password": "AnyPassword"},
@@ -63,7 +61,7 @@ def test_auth_login_contract_and_credential_validation(client, db):
     assert res_bad_user.status_code == 401
     assert "invalid credentials" in res_bad_user.json()["detail"].lower()
 
-    # 4. Inactive user -> 403 Forbidden
+    # 4. Inactive user -> 403
     res_inactive = client.post(
         "/auth/login",
         json={"username": "stage3b_inactive", "password": "ValidPassword123!"},
@@ -72,9 +70,7 @@ def test_auth_login_contract_and_credential_validation(client, db):
     assert "inactive" in res_inactive.json()["detail"].lower()
 
 
-# ======================================================================
-# 2. SESSION RESTORATION & TOKEN INVALIDATION CONTRACT (/auth/me)
-# ======================================================================
+# Staying logged in (/auth/me)
 
 def test_auth_me_session_restoration_and_token_invalidation(client, operator_headers):
     # 1. Valid token returns UserProfileResponse
@@ -106,9 +102,7 @@ def test_auth_me_session_restoration_and_token_invalidation(client, operator_hea
     assert "not authenticated" in res_anon.json()["detail"].lower()
 
 
-# ======================================================================
-# 3. COMPLETE ROLE-TO-ROUTE & ACTION RBAC MATRIX (STAGE 3B)
-# ======================================================================
+# What each role can open and do
 
 def test_stage_3b_complete_role_to_action_matrix(
     client,
@@ -163,7 +157,7 @@ def test_stage_3b_complete_role_to_action_matrix(
     assert client.post(f"/relays/{relay.id}/on").status_code == 401
 
     # --- OPERATOR ROLE (Read-Only Monitoring) ---
-    # Permitted reads
+    # Can read
     assert client.get(f"/dashboard/live?device_id={dev.id}", headers=operator_headers).status_code == 200
     assert client.get(f"/telemetry/?device_id={dev.id}", headers=operator_headers).status_code == 200
     assert client.get("/locations/colleges", headers=operator_headers).status_code == 200
@@ -173,7 +167,7 @@ def test_stage_3b_complete_role_to_action_matrix(
     assert client.get("/notifications/", headers=operator_headers).status_code == 200
     assert client.put(f"/notifications/{notif.id}/read", headers=operator_headers).status_code == 200
 
-    # Forbidden actions for Operator (Strictly Read-Only)
+    # Forbidden actions for Operator (view only)
     assert client.put(f"/faults/{fault.id}/acknowledge", headers=operator_headers).status_code == 403
     assert client.post(f"/relays/{relay.id}/on", headers=operator_headers).status_code == 403
     assert client.put(f"/faults/{fault.id}/rectify", params={"resolution": "Fixed"}, headers=operator_headers).status_code == 403
@@ -186,7 +180,7 @@ def test_stage_3b_complete_role_to_action_matrix(
     adm_ack = client.put(f"/faults/{fault.id}/acknowledge", headers=admin_headers)
     assert adm_ack.status_code == 200
 
-    # Permitted reads & actions
+    # Allowed
     assert client.get("/relays/", headers=technician_headers).status_code == 200
     assert client.get("/faults/", headers=technician_headers).status_code == 200
     assert client.get("/notifications/", headers=technician_headers).status_code == 200
@@ -200,16 +194,14 @@ def test_stage_3b_complete_role_to_action_matrix(
     assert client.get("/audit/", headers=technician_headers).status_code == 403
 
     # --- ADMINISTRATOR ROLE ---
-    # Permitted on everything
+    # Allowed on everything
     assert client.get("/audit/", headers=admin_headers).status_code == 200
     adm_relay = client.post(f"/relays/{relay.id}/on", headers=admin_headers)
     assert adm_relay.status_code == 200
     assert adm_relay.json()["hardware_verified"] is False  # truthful reporting
 
 
-# ======================================================================
-# 4. STAGE 3B.2 REMEDIATION CONTRACTS & TRUTHFULNESS
-# ======================================================================
+# Errors and empty states
 
 def test_stage_3b2_remediation_contracts(
     client,
@@ -219,7 +211,7 @@ def test_stage_3b2_remediation_contracts(
     shift_incharge_headers,
     db,
 ):
-    # 1. Device ingestion rejection & authentication truthfulness
+    # 1. Refused readings and missing login
     dev = Device(device_id="STAGE3B2-TEST-DEV", name="Stage 3B.2 Dev", is_active=True)
     db.add(dev)
     db.flush()
@@ -237,7 +229,7 @@ def test_stage_3b2_remediation_contracts(
         "sampled_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    # Anonymous telemetry ingestion must reject with 401 (never simulate success)
+    # Anonymous telemetry ingestion must reject with 401 (never pretend it worked)
     res_anon_ingest = client.post("/telemetry/", json=telemetry_payload)
     assert res_anon_ingest.status_code == 401
 
@@ -257,7 +249,7 @@ def test_stage_3b2_remediation_contracts(
     db.add(fault)
     db.commit()
 
-    # Operator is denied dispatching work order (read-only)
+    # Operator can't create a work order (read-only)
     res_op_wo = client.post(
         "/maintenance/work-orders",
         json={"fault_id": fault.id, "assigned_to": "tech_tester", "diagnosis": "Field inspection"},
@@ -265,7 +257,7 @@ def test_stage_3b2_remediation_contracts(
     )
     assert res_op_wo.status_code == 403
 
-    # Shift In-Charge IS permitted to dispatch a work order on backend
+    # Shift In-Charge can create a work order on backend
     res_create_wo = client.post(
         "/maintenance/work-orders",
         json={"fault_id": fault.id, "assigned_to": "tech_tester", "diagnosis": "Field inspection"},
@@ -274,15 +266,15 @@ def test_stage_3b2_remediation_contracts(
     assert res_create_wo.status_code == 200
     assert "work_order_id" in res_create_wo.json()
 
-    # Operator is strictly forbidden from accessing /maintenance/work-orders (HTTP 403)
+    # Operator can't open /maintenance/work-orders (HTTP 403)
     res_op_list_wo = client.get("/maintenance/work-orders", headers=operator_headers)
     assert res_op_list_wo.status_code == 403
 
-    # Technician is permitted to access /maintenance/work-orders (HTTP 200)
+    # Technician can open /maintenance/work-orders (HTTP 200)
     res_tech_list_wo = client.get("/maintenance/work-orders", headers=technician_headers)
     assert res_tech_list_wo.status_code == 200
 
-    # 3. Truthful empty telemetry state on newly registered device
+    # 3. Empty telemetry state on newly registered device
     new_dev = Device(device_id="STAGE3B2-EMPTY-DEV", name="Empty Dev", is_active=True)
     db.add(new_dev)
     db.commit()
@@ -291,7 +283,7 @@ def test_stage_3b2_remediation_contracts(
     assert client.get(f"/telemetry/?device_id={new_dev.id}").status_code == 401
     assert client.get(f"/dashboard/live?device_id={new_dev.id}").status_code == 401
 
-    # Empty telemetry listing returns empty list (does not synthesize points)
+    # Empty telemetry listing returns empty list (no made-up points)
     res_hist = client.get(f"/telemetry/?device_id={new_dev.id}", headers=operator_headers)
     assert res_hist.status_code == 200
     assert res_hist.json() == []

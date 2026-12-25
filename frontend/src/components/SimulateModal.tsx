@@ -35,8 +35,8 @@ export const SimulateModal: FC<SimulateModalProps> = ({
   const scenarios = [
     {
       id: 'nominal',
-      name: '1. Nominal Balanced 3-Phase State',
-      desc: 'All 3 phases within normal bands (230V, 4.2A, 50.0Hz, PF 0.98, 34°C). Evaluates to Normal status.',
+      name: '1. Normal',
+      desc: 'All three phases normal: 230 V, 4.2 A, 50 Hz, PF 0.98, 34 °C. No fault should show.',
       icon: <ShieldCheck size={20} style={{ color: '#10b981' }} />,
       color: '#10b981',
       payload: {
@@ -54,12 +54,12 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     },
     {
       id: 'overvoltage',
-      name: '2. Phase R Overvoltage Condition',
-      desc: 'Line voltage surges to 258.5V (exceeds 110% of nominal 230V = 253V). Rule engine detects Overvoltage.',
+      name: '2. Overvoltage on phase R',
+      desc: 'Phase R goes to 258.5 V. The limit is 253 V (110% of 230 V).',
       icon: <Zap size={20} style={{ color: '#ef4444' }} />,
       color: '#ef4444',
       payload: {
-        name: 'Overvoltage Trip',
+        name: 'Overvoltage',
         phase: 'R',
         voltage: 258.5,
         current: 4.6,
@@ -73,12 +73,12 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     },
     {
       id: 'undervoltage',
-      name: '3. Phase B Undervoltage Condition',
-      desc: 'Line voltage drops to 184.0V (below 85% of nominal 230V = 195.5V). Rule engine detects Undervoltage.',
+      name: '3. Undervoltage on phase B',
+      desc: 'Phase B drops to 184 V. The limit is 195.5 V (85% of 230 V).',
       icon: <AlertTriangle size={20} style={{ color: '#f59e0b' }} />,
       color: '#f59e0b',
       payload: {
-        name: 'Undervoltage Trip',
+        name: 'Undervoltage',
         phase: 'B',
         voltage: 184.0,
         current: 3.8,
@@ -92,12 +92,12 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     },
     {
       id: 'overcurrent',
-      name: '4. Phase Y Overcurrent Overload',
-      desc: 'Current spikes to 38.4A (exceeds configured 32A trip threshold). Rule engine triggers Overcurrent Fault.',
+      name: '4. Overcurrent on phase Y',
+      desc: 'Phase Y goes to 38.4 A. This only raises a fault if OVERCURRENT_AMPS is set in backend/.env.',
       icon: <Zap size={20} style={{ color: '#f43f5e' }} />,
       color: '#f43f5e',
       payload: {
-        name: 'Overcurrent Overload',
+        name: 'Overcurrent',
         phase: 'Y',
         voltage: 228.0,
         current: 38.4,
@@ -111,12 +111,12 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     },
     {
       id: 'imbalance',
-      name: '5. Severe 3-Phase Imbalance (> 10%)',
-      desc: 'Phase Y loaded to 16.5A while R & B are at 4.2A. Exceeds 10% maximum percentage deviation.',
+      name: '5. Current imbalance',
+      desc: 'Phase Y takes 16.5 A while R and B take 4.2 A. The live page shows it. No alarm is set on current imbalance.',
       icon: <BarChart2 size={20} style={{ color: '#fbbf24' }} />,
       color: '#fbbf24',
       payload: {
-        name: 'Phase Imbalance Alert',
+        name: 'Imbalance',
         phase: 'Y',
         voltage: 229.0,
         current: 16.5,
@@ -130,12 +130,12 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     },
     {
       id: 'thermal',
-      name: '6. High Temperature Thermal Alert',
-      desc: 'DS18B20 digital thermal probe logs 68.5°C on enclosure. Triggers High Temperature Alarm.',
+      name: '6. High enclosure temperature',
+      desc: 'The DS18B20 reads 68.5 °C. The warning limit is 65 °C.',
       icon: <Flame size={20} style={{ color: '#f97316' }} />,
       color: '#f97316',
       payload: {
-        name: 'High Enclosure Temperature',
+        name: 'High temperature',
         phase: 'R',
         voltage: 230.0,
         current: 4.3,
@@ -149,12 +149,12 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     },
     {
       id: 'sensor_comm',
-      name: '7. Sensor / PZEM Communication Error',
-      desc: 'PZEM UART timeout or CRC failure with data_quality="SENSOR_ERROR". Must NOT misclassify as phase loss!',
+      name: '7. PZEM not answering',
+      desc: 'The PZEM on phase B stops replying. This should show as a sensor error, not a lost phase.',
       icon: <Cpu size={20} style={{ color: '#a855f7' }} />,
       color: '#a855f7',
       payload: {
-        name: 'Sensor Comm Error',
+        name: 'Sensor error',
         phase: 'B',
         voltage: 0.0,
         current: 0.0,
@@ -174,7 +174,7 @@ export const SimulateModal: FC<SimulateModalProps> = ({
     setSuccessMessage(null);
     try {
       await onInject(sc.payload);
-      setSuccessMessage(`Simulation scenario "${sc.name}" successfully processed by backend.`);
+      setSuccessMessage(`"${sc.name}" sent. Check the live page.`);
       setTimeout(() => {
         onClose();
         setSuccessMessage(null);
@@ -183,14 +183,14 @@ export const SimulateModal: FC<SimulateModalProps> = ({
       const axiosErr = err as { response?: { status?: number; data?: { detail?: string } }; message?: string };
       if (axiosErr.response?.status === 401) {
         setErrorMessage(
-          'Telemetry Ingestion Rejected (HTTP 401 Unauthorized): Valid device ingestion key (X-Ingest-Key) or authenticated operator/technician/admin session required.'
+          'Your login has expired. Sign in again to send test readings.'
         );
       } else if (axiosErr.response?.status === 403) {
-        setErrorMessage('Telemetry Ingestion Forbidden (HTTP 403): User lacks permission to inject telemetry.');
+        setErrorMessage("Your role can't send test readings.");
       } else if (axiosErr.response?.data?.detail) {
-        setErrorMessage(`Simulation Rejected: ${axiosErr.response.data.detail}`);
+        setErrorMessage(`Test readings refused: ${axiosErr.response.data.detail}`);
       } else {
-        setErrorMessage('Simulation Failed: Unable to connect to backend telemetry service.');
+        setErrorMessage("Can't reach the backend.");
       }
     } finally {
       setInjecting(null);
@@ -211,7 +211,7 @@ export const SimulateModal: FC<SimulateModalProps> = ({
         </div>
 
         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-          Select a test scenario to inject simulated telemetry into Device #{deviceId}. Genuine sensor telemetry is captured exclusively via physical PZEM-004T hardware.
+          Pick a case to send test readings to device #{deviceId}. They are saved and shown as demo data.
         </p>
 
         {/* Error Alert */}

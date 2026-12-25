@@ -30,10 +30,10 @@ export const CampusView: FC<CampusViewProps> = ({
         <Building size={22} style={{ color: '#0ea5e9' }} />
         <div>
           <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
-            Campus Physical Distribution &amp; Substation Hierarchy
+            Campus
           </h2>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            Physical mapping: College &rarr; Building Block &rarr; Floor &rarr; Monitoring Node
+            Where each device is: college, block, floor, device
           </span>
         </div>
       </div>

@@ -19,12 +19,12 @@ interface UserManagementViewProps {
 }
 
 const AVAILABLE_ROLES: { role: UserRole; label: string; desc: string; color: string }[] = [
-  { role: 'operator', label: 'Operator', desc: 'Read-only live electrical monitoring & phase alarms', color: '#10b981' },
-  { role: 'shift_incharge', label: 'Shift In-Charge', desc: 'Fault acknowledgement & maintenance dispatch', color: '#0ea5e9' },
-  { role: 'electrical_engineer', label: 'Electrical Engineer', desc: 'In-depth diagnostics & fault rectification', color: '#8b5cf6' },
-  { role: 'management', label: 'Management', desc: 'Campus-wide KPI summaries & executive trends', color: '#ec4899' },
-  { role: 'technician', label: 'Technician', desc: 'Assigned work orders, repair logs & progress', color: '#f59e0b' },
-  { role: 'admin', label: 'Administrator', desc: 'Full system control, SSR actuation & RBAC configuration', color: '#3b82f6' },
+  { role: 'operator', label: 'Operator', desc: "Sees live readings and faults. Can't change anything.", color: '#10b981' },
+  { role: 'shift_incharge', label: 'Shift In-Charge', desc: 'Acknowledges faults and creates work orders', color: '#0ea5e9' },
+  { role: 'electrical_engineer', label: 'Electrical Engineer', desc: 'Checks faults in detail and marks them fixed', color: '#8b5cf6' },
+  { role: 'management', label: 'Management', desc: 'Sees the campus energy summary', color: '#ec4899' },
+  { role: 'technician', label: 'Technician', desc: 'Works on the repairs assigned to them', color: '#f59e0b' },
+  { role: 'admin', label: 'Administrator', desc: 'Manages users, devices, relays and the audit log', color: '#3b82f6' },
 ];
 
 export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors }) => {
@@ -33,7 +33,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Edit modal state
+  // Edit window
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
   const [editRole, setEditRole] = useState<UserRole>('operator');
   const [editIsActive, setEditIsActive] = useState<boolean>(true);
@@ -49,7 +49,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
       const data = await api.getUsers();
       setUsers(data);
     } catch {
-      setError('Failed to fetch user accounts. Ensure you are authenticated as an Administrator.');
+      setError('Could not load users. You need to be signed in as an admin.');
     } finally {
       setIsLoading(false);
     }
@@ -65,7 +65,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
         }
       } catch {
         if (!ignore) {
-          setError('Failed to fetch user accounts. Ensure you are authenticated as an Administrator.');
+          setError('Could not load users. You need to be signed in as an admin.');
         }
       } finally {
         if (!ignore) {
@@ -109,11 +109,11 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
       });
 
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setSuccessMessage(`User "${updated.username}" privileges successfully updated to ${updated.role.toUpperCase()}.`);
+      setSuccessMessage(`Saved. ${updated.username} is now ${updated.role}.`);
       handleCloseEdit();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { detail?: string } }; message?: string };
-      setModalError(axiosErr.response?.data?.detail || axiosErr.message || 'Failed to update user privileges.');
+      setModalError(axiosErr.response?.data?.detail || axiosErr.message || 'Could not save the change.');
     } finally {
       setIsSaving(false);
     }
@@ -143,7 +143,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Header Banner */}
+      {/* Title */}
       <div className="glass-panel" style={{ padding: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -165,7 +165,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <h1 style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                  User &amp; Operational Role Administration
+                  Users and roles
                 </h1>
                 <span
                   style={{
@@ -179,11 +179,11 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                     fontWeight: 600,
                   }}
                 >
-                  ADMIN PRIVILEGED
+                  Admin only
                 </span>
               </div>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0' }}>
-                Manage campus role assignments, operational permissions, and facility location scoping
+                Set each user's role and which block they can see
               </p>
             </div>
           </div>
@@ -196,7 +196,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}
           >
             <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-            <span>Refresh Users</span>
+            <span>Refresh</span>
           </button>
         </div>
       </div>
@@ -249,10 +249,10 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
       {/* Users Table */}
       <div className="glass-panel" style={{ padding: '1.5rem' }}>
         <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', marginBottom: '0.5rem' }}>
-          Registered Personnel &amp; Scopes
+          Users
         </h2>
         <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-          Every role update is verified server-side and recorded in the immutable security audit log
+          Every change is checked by the backend and saved in the audit log
         </p>
 
         <div className="table-responsive">
@@ -260,10 +260,10 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
             <thead>
               <tr>
                 <th>Username</th>
-                <th>Assigned Role</th>
+                <th>Role</th>
                 <th>Status</th>
-                <th>Location Scope</th>
-                <th>Registration Date</th>
+                <th>Can see</th>
+                <th>Added</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
@@ -271,7 +271,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
               {users.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                    No users found or loading user registry...
+                    No users to show.
                   </td>
                 </tr>
               ) : (
@@ -302,13 +302,13 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                       </td>
                       <td>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                          {assignedBlock ? assignedBlock.name : 'Campus Wide'}
+                          {assignedBlock ? assignedBlock.name : 'Whole campus'}
                           {assignedFloor ? ` • Floor ${assignedFloor.floor_number}` : ''}
                         </span>
                       </td>
                       <td>
                         <span className="mono-val" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                          {u.created_at ? new Date(u.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'Seeded Account'}
+                          {u.created_at ? new Date(u.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : 'Demo account'}
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -319,7 +319,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                           onClick={() => handleOpenEdit(u)}
                         >
                           <Edit2 size={12} />
-                          <span>Edit Privileges</span>
+                          <span>Edit</span>
                         </button>
                       </td>
                     </tr>
@@ -331,13 +331,13 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
         </div>
       </div>
 
-      {/* Edit User Modal */}
+      {/* Edit user */}
       {editingUser && (
         <div className="modal-overlay" onClick={handleCloseEdit}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
             <div className="modal-header">
               <h3 className="modal-title">
-                Modify Privileges for {editingUser.username}
+                Edit {editingUser.username}
               </h3>
               <button type="button" className="modal-close-btn" onClick={handleCloseEdit}>
                 <X size={18} />
@@ -395,7 +395,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  Assigned Campus Block (Location Scope)
+                  Block
                 </label>
                 <select
                   value={editBlockId}
@@ -410,7 +410,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                     fontSize: '0.88rem',
                   }}
                 >
-                  <option value="">Campus-Wide (All Blocks Permitted)</option>
+                  <option value="">Whole campus</option>
                   {blocks.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name} ({b.code || `BLK-${b.id}`})
@@ -421,7 +421,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  Assigned Floor (Optional Floor Scope)
+                  Floor (optional)
                 </label>
                 <select
                   value={editFloorId}
@@ -436,7 +436,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                     fontSize: '0.88rem',
                   }}
                 >
-                  <option value="">All Floors in Block</option>
+                  <option value="">All floors in the block</option>
                   {floors
                     .filter((f) => !editBlockId || f.block_id === Number(editBlockId))
                     .map((f) => (
@@ -456,7 +456,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                   style={{ width: 16, height: 16, accentColor: '#38bdf8' }}
                 />
                 <label htmlFor="user-active-checkbox" style={{ fontSize: '0.84rem', color: '#fff', cursor: 'pointer' }}>
-                  Account Active (Uncheck to suspend session login)
+                  Account is on (untick to stop this user from signing in)
                 </label>
               </div>
 
@@ -465,7 +465,7 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={isSaving}>
-                  {isSaving ? 'Saving Changes...' : 'Save Privileges'}
+                  {isSaving ? 'Saving...' : 'Save'}
                 </button>
               </div>
             </form>
@@ -473,12 +473,12 @@ export const UserManagementView: FC<UserManagementViewProps> = ({ blocks, floors
         </div>
       )}
 
-      {/* Role and Permissions Reference Guide */}
+      {/* What each role can do */}
       <div className="glass-panel" style={{ padding: '1.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
           <Shield size={18} style={{ color: '#60a5fa' }} />
           <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-            Operational Role Definitions &amp; Security Boundaries
+            What each role can do
           </h3>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.75rem' }}>
