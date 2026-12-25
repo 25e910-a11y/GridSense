@@ -8,7 +8,7 @@ This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme).
 
 ## Stage 3 prototype and test results
 
-For Stage 3 we built the node on a breadboard and measured one phase (R): a Seeed XIAO ESP32-S3, one PZEM-004T V4 with a CT, a DS18B20 and a DS3231. Mains wiring sits on screw terminals, off the breadboard.
+For Stage 3 we built the node on a breadboard and measured one phase (R): a Seeed XIAO ESP32-S3, one PZEM-004T V4 with a CT, a DS18B20 and a DS3231. One relay is fitted and its state is reported. Mains wiring sits on screw terminals, off the breadboard.
 
 ![Stage 3 prototype on our bench](docs/images/stage3-prototype.webp)
 
@@ -16,7 +16,7 @@ We logged live single-phase mains for 3.75 hours on 20 December 2026, from a fus
 
 | What we measured | Target | Result |
 |---|---|---|
-| Time between readings | 10 s or less | 7 s median, about 12 s average |
+| Time between readings | 10 s or less | 7 s median (met), about 12 s average (missed) |
 | Delay before a reading shows, 95% of readings | 120 s or less | 52 s |
 | Length of the logging run | 3 h or more | 3.75 h, 1,102 readings |
 | Mains voltage | Inside 195.5 to 253 V | 202 to 208 V, 205.4 V average |
@@ -25,6 +25,8 @@ We logged live single-phase mains for 3.75 hours on 20 December 2026, from a fus
 | Communication fault | Caught and logged | 1 of 1 caught, logged with its time and cleared |
 
 ![Dashboard during the test](docs/images/stage3-dashboard.webp)
+
+We have not tested a real electrical fault on the hardware yet. The only fault it caught was a lost reply from the meter module. The voltage and phase alarm rules are tested in software so far.
 
 Next: get the rev D.1 controller PCB made, add PZEM modules for the Y and B phases, put the node in an enclosure and test on a real 3-phase supply.
 
