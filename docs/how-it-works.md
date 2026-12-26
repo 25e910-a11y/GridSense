@@ -19,7 +19,7 @@
 | Database changes | `backend/alembic` | Alembic |
 | Dashboard | `frontend/src` | React, TypeScript, Recharts |
 
-The node firmware is not in this repo yet.
+The node firmware is in the [firmware](../firmware/README.md) folder. It reads phase R only.
 
 ## Device status
 

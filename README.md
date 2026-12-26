@@ -6,6 +6,16 @@ In the full design, each panel gets a small node that reads voltage, current, po
 
 This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme). Stage 1 and Stage 2 are cleared. We submitted the working prototype for Stage 3 in December 2026.
 
+## How it started
+
+In a big building, an electrical fault is usually noticed only after something trips or stops working. The meter shows how much energy was used, but not which phase had the problem, where, or when. So maintenance staff go from board to board with a meter to find it.
+
+We started on this as a college project, the IoT Based Power Monitoring and Fault Identification System, and entered it in the Vishwakarma Awards as GridSense. At Stage 1 it was only an idea on paper. By December we had it on a breadboard, and it did not go smoothly:
+
+- The PZEM energy meter would not answer. We counted 282 failed reads. It started working after we powered its measuring side from mains line and neutral and moved it to the hardware serial pins, D6 and D7.
+- PCB rev D had 7 wire-link holes drilled on or touching part holes. We fixed that in rev D.1, which passes the design check.
+- On 20 December it ran on live mains for 3.75 hours. The results are below, including the target we missed.
+
 ## Stage 3 prototype and test results
 
 For Stage 3 we built the node on a breadboard and measured one phase (R): a Seeed XIAO ESP32-S3, one PZEM-004T V4 with a CT, a DS18B20 and a DS3231. One relay is fitted and its state is reported. Mains wiring sits on screw terminals, off the breadboard.
@@ -40,7 +50,7 @@ Next: get the rev D.1 controller PCB made, add PZEM modules for the Y and B phas
 | Built-in simulator | Working. Simulated readings are stored and shown as simulated. |
 | Stage 3 prototype, one phase (R), breadboard | Working. Tested 3.75 h on live mains (see above). |
 | Controller PCB rev D.1 | Designed in EasyEDA, passes DRC, not made yet |
-| Node firmware (XIAO ESP32-S3) | Not in this repo yet |
+| Node firmware (XIAO ESP32-S3), phase R | In [`firmware`](firmware). This is a cleaned-up version. It has not been run on the board yet. |
 | Hand-drawn schematic scan | Not in this repo yet |
 | KiCad schematic | Planned, will be added as the schematic is redrawn |
 | SSR switching | In the design, kept off. The relay API is not wired to hardware. |
@@ -153,6 +163,7 @@ npm run test:e2e                 # needs: npx playwright install chromium
 
 | Folder | What is in it |
 |---|---|
+| `firmware` | [Code for the node](firmware/README.md) |
 | `backend/app/rules` | The alarm rules |
 | `backend/app/api` | API routes |
 | `backend/app/services` | Fault logging, device settings, return-to-normal check |
