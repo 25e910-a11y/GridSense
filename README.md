@@ -8,11 +8,18 @@ This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme).
 
 ## How it started
 
-In a big building, an electrical fault is usually noticed only after something trips or stops working. The meter shows how much energy was used, but not which phase had the problem, where, or when. So maintenance staff go from board to board with a meter to find it.
+The idea came to Mutharasappan from the power house at our college. In a big place like a college, people come to know about a fault only after it has happened. So he started asking:
 
-We started on this as a college project, the IoT Based Power Monitoring and Fault Identification System, and entered it in the Vishwakarma Awards as GridSense. At Stage 1 it was only an idea on paper. By December we had it on a breadboard, and it did not go smoothly:
+- What if every floor in every block had its own node?
+- What if the readings and faults were kept on a server? A handwritten log can be lost, or an entry can be missed, and then that data is gone.
+- What if the power house had one clear procedure to follow for every fault?
+- What if a machine learning model could warn us before a fault happens?
 
-- The PZEM energy meter would not answer. We counted 282 failed reads. It started working after we powered its measuring side from mains line and neutral and moved it to the hardware serial pins, D6 and D7.
+The first three shaped what is in this repo: a node, a server log and work orders that follow a fault until it is fixed. The machine learning part is a plan for later. Nothing is built for it yet.
+
+It began as a college project, the IoT Based Power Monitoring and Fault Identification System, and we entered it in the Vishwakarma Awards as GridSense. At Stage 1 it was only an idea on paper. By December we had it on a breadboard, and it did not go smoothly:
+
+- The PZEM energy meter would not answer. We counted 282 failed reads. It started working after we powered its measuring side from mains line and neutral and moved it to the hardware serial pins, D6 and D7. The first good reading came around midnight.
 - PCB rev D had 7 wire-link holes drilled on or touching part holes. We fixed that in rev D.1, which passes the design check.
 - On 20 December it ran on live mains for 3.75 hours. The results are below, including the target we missed.
 
@@ -180,4 +187,8 @@ This is a monitoring system, not a protection device. It does not replace fuses,
 
 ## Team
 
-The GridSense team, PSG College of Technology, Coimbatore.
+We are three students at PSG College of Technology, Coimbatore.
+
+- **Mutharasappan AR:** idea and planning, software, PCB design
+- **Subhasree G:** pitching and presentation
+- **Aswin:** soldering
