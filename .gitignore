@@ -56,3 +56,7 @@ datasets/raw/
 # Playwright test artifacts
 frontend/test-results/
 frontend/playwright-report/
+
+# Firmware: build files, and config.h with the Wi-Fi password and device key
+firmware/.pio/
+firmware/include/config.h
