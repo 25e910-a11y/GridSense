@@ -8,7 +8,7 @@ This is our entry for the Vishwakarma Awards 2026-27 (Sustainable Energy theme).
 
 ## How it started
 
-The idea came to Mutharasappan from the power house at our college. In a big place like a college, people come to know about a fault only after it has happened. So he started asking:
+GridSense is Mutharasappan's own idea. He came up with it while thinking about how faults are handled in a big place like our college. There, people come to know about a fault only after it has happened. So he asked himself:
 
 - What if every floor in every block had its own node?
 - What if the readings and faults were kept on a server? A handwritten log can be lost, or an entry can be missed, and then that data is gone.
